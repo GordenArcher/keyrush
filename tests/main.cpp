@@ -7,6 +7,7 @@
 #include "harness/TestRunner.hpp"
 #include "input/KeyReaderTest.hpp"
 #include "input/Utf8Test.hpp"
+#include "terminal/RenderTest.hpp"
 #include "terminal/WrapTest.hpp"
 
 // Registers groups explicitly instead of using static registration, which
@@ -20,5 +21,6 @@ int main() {
     words_test::registerTests(runner);
     game_state_test::registerTests(runner);
     wrap_test::registerTests(runner);
+    render_test::registerTests(runner);
     return runner.run();
 }
