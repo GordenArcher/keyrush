@@ -17,6 +17,8 @@ struct Args {
     Mode mode = Mode::Words;
     int wordCount = DEFAULT_WORDS;
     double durationSeconds = 0.0;
+    bool punctuation = false;
+    bool numbers = false;
     bool hasSeed = false;
     uint32_t seed = 0;
     bool showHelp = false;
@@ -94,6 +96,18 @@ inline ParseResult parseArgs(int argc, char** argv) {
             hasDuration = true;
             result.args.mode = Args::Mode::Timed;
             result.args.durationSeconds = static_cast<double>(seconds);
+            continue;
+        }
+        if (arg == "-p" || arg == "--punctuation") {
+            // Boolean flags are idempotent so repeating them is harmless;
+            // unlike value options there is no ambiguity to reject.
+            result.args.punctuation = true;
+            continue;
+        }
+        if (arg == "-n" || arg == "--numbers") {
+            // Kept separate from punctuation so a player can practise digits
+            // on their own without sentence capitals and symbols.
+            result.args.numbers = true;
             continue;
         }
         if (arg == "--seed") {

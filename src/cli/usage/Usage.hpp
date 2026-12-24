@@ -14,6 +14,8 @@ constexpr const char* USAGE_TEXT =
     "\n"
     "options:\n"
     "  -t <seconds>              timed mode with a live countdown\n"
+    "  -p, --punctuation         add punctuation and sentence capitals\n"
+    "  -n, --numbers             mix numbers into the text\n"
     "  --seed <number>           reproducible word sequence\n"
     "  -h, --help                show this help\n"
     "\n"

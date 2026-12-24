@@ -15,12 +15,15 @@ make
 ./keyrush          # 25 words
 ./keyrush 50       # any count from 1 to 200
 ./keyrush -t 20s   # timed test with a live countdown
+./keyrush 30 --punctuation --numbers
 ./keyrush --help
 ```
 
 ## Options
 
 - `-t <seconds>`: timed mode, 1 to 300 seconds (`20` or `20s` works)
+- `-p`, `--punctuation`: add punctuation and sentence capitals
+- `-n`, `--numbers`: mix numbers into the text
 - `--seed <number>`: reproducible word sequence
 - `-h`, `--help`: show usage
 
@@ -28,6 +31,8 @@ make
 
 - The test runs in the terminal's alternate screen so your shell comes back clean.
 - Type the grey text. Correct characters turn green, mistakes get a red background, and the next character is highlighted.
+- In punctuation mode words get marks and sentences start capitalised.
+- In numbers mode some words are replaced with random numbers from 1 to 999.
 - Press Enter or space at the end of each line.
 - Backspace fixes mistakes, but they still count against accuracy.
 - After finishing, press `R` or `Tab` to retry with fresh words.

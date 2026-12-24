@@ -47,6 +47,38 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(suffixed.args.durationSeconds, 15.0);
     });
 
+    runner.add("args accepts punctuation and numbers flags", [] {
+        const ParseResult defaults = parse({});
+        CHECK(defaults.ok);
+        CHECK(!defaults.args.punctuation);
+        CHECK(!defaults.args.numbers);
+
+        const ParseResult shortFlags = parse({"-p", "-n"});
+        CHECK(shortFlags.ok);
+        CHECK(shortFlags.args.punctuation);
+        CHECK(shortFlags.args.numbers);
+
+        const ParseResult longFlags = parse({"--punctuation", "--numbers"});
+        CHECK(longFlags.ok);
+        CHECK(longFlags.args.punctuation);
+        CHECK(longFlags.args.numbers);
+    });
+
+    runner.add("args accepts text flags with word and timed modes", [] {
+        const ParseResult words = parse({"25", "--punctuation"});
+        CHECK(words.ok);
+        CHECK_EQ(words.args.wordCount, 25);
+        CHECK(words.args.punctuation);
+        CHECK(!words.args.numbers);
+
+        const ParseResult timed = parse({"-t", "30s", "--numbers"});
+        CHECK(timed.ok);
+        CHECK(timed.args.mode == Args::Mode::Timed);
+        CHECK_EQ(timed.args.durationSeconds, 30.0);
+        CHECK(timed.args.numbers);
+        CHECK(!timed.args.punctuation);
+    });
+
     runner.add("args accepts a seed", [] {
         const ParseResult result = parse({"--seed", "42"});
         CHECK(result.ok);

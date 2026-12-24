@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cctype>
 #include <chrono>
 #include <string>
 
@@ -153,6 +154,20 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(game.keys(), 1);
         CHECK_EQ(game.mistakes(), 1);
         CHECK_EQ(game.typed().size(), 1u);
+    });
+
+    runner.add("game passes text options through to generated text", [] {
+        GameConfig config = wordConfig(120, 42);
+        config.text.punctuation = true;
+        config.text.numbers = true;
+        GameState game(config);
+        const std::string& text = game.text();
+        CHECK(text.find_first_of(".,!?;:") != std::string::npos);
+        bool hasDigit = false;
+        for (const char c : text) {
+            if (std::isdigit(static_cast<unsigned char>(c))) hasDigit = true;
+        }
+        CHECK(hasDigit);
     });
 
     runner.add("game restart clears state and text", [] {

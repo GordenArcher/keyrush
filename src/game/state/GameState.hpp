@@ -15,6 +15,7 @@ struct GameConfig {
     bool timed = false;
     int wordCount = 25;
     double durationSeconds = 0.0;
+    TextOptions text;
     uint32_t seed = 0;
 };
 
@@ -29,7 +30,7 @@ public:
     // arithmetic cannot use a floating-point duration directly, and converting
     // on every tick would risk rounding differences at the deadline.
     explicit GameState(const GameConfig& config)
-        : picker_(config.seed),
+        : picker_(config.seed, config.text),
           timed_(config.timed),
           wordCount_(config.wordCount),
           durationSeconds_(config.durationSeconds),
@@ -193,10 +194,11 @@ private:
     // complete UTF-8 glyph, so the subtraction stays aligned with ASCII words.
     void appendWordsIfNeeded() {
         while (text_.size() - typed_.size() < TIMED_LOOKAHEAD_CHARS) {
-            // A space is appended before every new word to match makeText's
-            // single-space separation and keep rendering wrap logic unchanged.
+            // A space is appended before every new token to match makeText's
+            // single-space separation. nextToken keeps punctuation, capitals,
+            // and numbers flowing into timed extensions consistently.
             text_ += ' ';
-            text_ += picker_.nextWord();
+            text_ += picker_.nextToken();
         }
     }
 };

@@ -58,6 +58,8 @@ int main(int argc, char** argv) {
     config.timed = parsed.args.mode == Args::Mode::Timed;
     config.wordCount = parsed.args.wordCount;
     config.durationSeconds = parsed.args.durationSeconds;
+    config.text.punctuation = parsed.args.punctuation;
+    config.text.numbers = parsed.args.numbers;
     // Default seed mixes device and clock randomness; --seed overrides it for
     // reproducible runs.
     config.seed = parsed.args.hasSeed ? parsed.args.seed : randomSeed();

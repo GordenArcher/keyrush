@@ -1,25 +1,83 @@
 #pragma once
 
+#include <array>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <random>
 #include <string>
+#include <string_view>
 
+#include "game/words/TextOptions.hpp"
 #include "game/words/Words.hpp"
 
 // Wraps the RNG so the game can take an explicit seed instead of reaching
 // for random_device inline, which keeps --seed reproducible.
 class WordPicker {
+    // Chosen so punctuation shows up often enough to feel different without
+    // turning every line into a symbol exercise. Percentages keep the RNG
+    // rolls readable compared with fractional distributions.
+    static constexpr int NUMBER_CHANCE_PERCENT = 15;
+    static constexpr int PUNCTUATION_CHANCE_PERCENT = 25;
+    // Kept as an array so adding a mark later only touches this list. Curly
+    // quotes and typographic dashes are intentionally out: hard to type on a
+    // plain keyboard and harder to tell apart from ASCII on some terminals.
+    static constexpr std::array<std::string_view, 6> PUNCTUATION_SUFFIXES = {
+        ",", ".", "!", "?", ";", ":"};
+
 public:
     // Explicit seed rather than device randomness inside the constructor so
     // --seed and retries can reproduce the same word stream from one value.
-    explicit WordPicker(uint32_t seed)
-        : rng_(seed), pick_(0, WORDS.size() - 1) {}
+    // Options default to plain words so existing seeds keep their old output.
+    explicit WordPicker(uint32_t seed, TextOptions options = {})
+        : rng_(seed),
+          pick_(0, WORDS.size() - 1),
+          chance_(0, 99),
+          number_(1, 999),
+          punctuationKind_(0, PUNCTUATION_SUFFIXES.size() - 1),
+          options_(options) {}
 
     // The distribution is kept as a member so the bounds are only built once;
     // WORDS is fixed at compile time and never resized.
     std::string nextWord() {
         return std::string(WORDS[pick_(rng_)]);
+    }
+
+    // Generates one typed chunk for harder modes. Plain mode delegates
+    // straight to nextWord without rolling extra values so enabling or
+    // disabling these options does not disturb the seeded word sequence.
+    std::string nextToken() {
+        // Roll number substitution before picking a word so numbers replace a
+        // whole token instead of sitting next to trailing punctuation.
+        if (options_.numbers &&
+            chance_(rng_) < NUMBER_CHANCE_PERCENT) {
+            // The number occupies the sentence-start slot; clearing the flag
+            // keeps the next word lowercase instead of capitalising mid-sentence.
+            capitalizeNext_ = false;
+            return std::to_string(number_(rng_));
+        }
+
+        std::string word = nextWord();
+        if (options_.punctuation) {
+            // Capitalising after sentence enders matches how typed prose reads,
+            // while the very first word starts capitalised for the same reason.
+            if (capitalizeNext_) {
+                word[0] = static_cast<char>(std::toupper(
+                    static_cast<unsigned char>(word[0])));
+                capitalizeNext_ = false;
+            }
+            // Roll punctuation after the word so the suffix attaches cleanly
+            // and the next token sees the updated sentence state.
+            if (chance_(rng_) < PUNCTUATION_CHANCE_PERCENT) {
+                const std::string_view suffix =
+                    PUNCTUATION_SUFFIXES[punctuationKind_(rng_)];
+                word += suffix;
+                // Only sentence-ending marks capitalise the next word; commas,
+                // semicolons, and colons keep the sentence running.
+                capitalizeNext_ = isSentenceEnd(suffix.back());
+            }
+        }
+        return word;
     }
 
     // Words are joined with single spaces and wrapped at render time. Baking
@@ -30,7 +88,7 @@ public:
             // Separator goes before every word except the first so the count
             // maps directly to wordCount with no trailing space to trim.
             if (i > 0) text += ' ';
-            text += nextWord();
+            text += nextToken();
         }
         return text;
     }
@@ -38,6 +96,16 @@ public:
 private:
     std::mt19937 rng_;
     std::uniform_int_distribution<size_t> pick_;
+    std::uniform_int_distribution<int> chance_;
+    std::uniform_int_distribution<int> number_;
+    std::uniform_int_distribution<size_t> punctuationKind_;
+    TextOptions options_;
+    // Starts true so punctuation mode opens with a capital letter like prose.
+    bool capitalizeNext_ = true;
+
+    static bool isSentenceEnd(char mark) {
+        return mark == '.' || mark == '!' || mark == '?';
+    }
 };
 
 // Mixes random_device with the clock because some platforms hand back the
