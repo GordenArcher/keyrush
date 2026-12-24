@@ -42,16 +42,19 @@
   height: var(--line-height);
   line-height: var(--line-height);
   white-space: nowrap;
+  color: var(--text-dim);
 }
 
+.word.active {
+  color: var(--text-mid);
+}
+
+/* Letters inherit word color so the active-word rule cannot out-specify
+   correct/incorrect states. Direct colors here would keep a wrong key in the
+   active word grey until focus moved to the next word. */
 .letter {
   position: relative;
-  color: var(--text-dim);
-  transition: color 80ms ease;
-}
-
-.word.active .letter {
-  color: var(--text-mid);
+  color: inherit;
 }
 
 .letter.correct {
