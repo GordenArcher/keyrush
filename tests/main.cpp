@@ -1,0 +1,24 @@
+#include <iostream>
+
+#include "cli/ArgsTest.hpp"
+#include "game/GameStateTest.hpp"
+#include "game/StatsTest.hpp"
+#include "game/WordsTest.hpp"
+#include "harness/TestRunner.hpp"
+#include "input/KeyReaderTest.hpp"
+#include "input/Utf8Test.hpp"
+#include "terminal/WrapTest.hpp"
+
+// Registers groups explicitly instead of using static registration, which
+// would depend on link order and hidden globals. One place lists the suite.
+int main() {
+    TestRunner runner;
+    args_test::registerTests(runner);
+    registerStatsTests(runner);
+    registerUtf8Tests(runner);
+    key_reader_test::registerTests(runner);
+    words_test::registerTests(runner);
+    game_state_test::registerTests(runner);
+    wrap_test::registerTests(runner);
+    return runner.run();
+}

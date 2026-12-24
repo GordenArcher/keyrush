@@ -1,6 +1,6 @@
 # keyrush
 
-A fast terminal typing test written in C++, with live feedback, WPM and accuracy.
+A fast full-screen terminal typing test written in C++, with live feedback, WPM, accuracy, and timed runs.
 
 ## Requirements
 
@@ -12,22 +12,42 @@ A fast terminal typing test written in C++, with live feedback, WPM and accuracy
 
 ```bash
 make
-./keyrush        # 25 words
-./keyrush 50     # any count from 1 to 200
+./keyrush          # 25 words
+./keyrush 50       # any count from 1 to 200
+./keyrush -t 20s   # timed test with a live countdown
+./keyrush --help
 ```
+
+## Options
+
+- `-t <seconds>`: timed mode, 1 to 300 seconds (`20` or `20s` works)
+- `--seed <number>`: reproducible word sequence
+- `-h`, `--help`: show usage
 
 ## How it works
 
-- Type the grey text. Correct characters turn green, mistakes get a red background.
-- Press space at the end of each line.
+- The test runs in the terminal's alternate screen so your shell comes back clean.
+- Type the grey text. Correct characters turn green, mistakes get a red background, and the next character is highlighted.
+- Press Enter or space at the end of each line.
 - Backspace fixes mistakes, but they still count against accuracy.
-- Esc or Ctrl+C quits.
+- After finishing, press `R` or `Tab` to retry with fresh words.
+- Esc or Ctrl+C quits. Arrow keys and other escape sequences are ignored instead of quitting.
+- Window resize redraws the layout to fit.
 
 ## Results
 
 - **WPM:** correct characters divided by 5, per minute, timed from your first key
 - **Accuracy:** share of keypresses that were right
-- **Time:** seconds taken to finish
+- **Time:** seconds taken to finish (or the timed duration)
+- In timed mode the text keeps extending as you type and the test ends at the deadline.
+
+## Tests
+
+```bash
+make test
+```
+
+Covers argument parsing, stats math, word generation, UTF-8 input, escape sequence handling, line wrapping, and game state transitions.
 
 ## License
 

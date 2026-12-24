@@ -1,0 +1,140 @@
+#pragma once
+
+#include <charconv>
+#include <cstdint>
+#include <string>
+
+// Bounds live beside the parser so validation and help text cannot drift.
+// 200 words keeps the text long enough to measure without crowding the screen;
+// 300 seconds is a generous timed ceiling that still exercises text extension.
+constexpr int DEFAULT_WORDS = 25;
+constexpr int MAX_WORDS = 200;
+constexpr int MAX_TIMED_SECONDS = 300;
+
+struct Args {
+    enum class Mode { Words, Timed };
+
+    Mode mode = Mode::Words;
+    int wordCount = DEFAULT_WORDS;
+    double durationSeconds = 0.0;
+    bool hasSeed = false;
+    uint32_t seed = 0;
+    bool showHelp = false;
+};
+
+struct ParseResult {
+    bool ok = true;
+    Args args;
+    std::string error;
+};
+
+namespace args_detail {
+
+// std::from_chars gives a pointer to where parsing stopped, so callers can
+// reject partial parses like "12abc" and negatives without exceptions.
+inline bool parseUint64(const std::string& raw, uint64_t& value) {
+    // Empty input has no digit to parse; fail before calling from_chars so
+    // callers get the same false path as other invalid values.
+    if (raw.empty()) return false;
+    const char* begin = raw.data();
+    const char* end = begin + raw.size();
+    const auto result = std::from_chars(begin, end, value);
+    // Reject trailing junk and leading '-' since from_chars leaves them
+    // unconsumed rather than failing on its own.
+    return result.ec == std::errc() && result.ptr == end;
+}
+
+// Builds the error result in one place so every validation branch in
+// parseArgs stays a single return statement.
+inline ParseResult fail(const std::string& message) {
+    ParseResult result;
+    result.ok = false;
+    result.error = message;
+    // Args stays default-initialized because callers must not use anything
+    // from a failed parse; keeping it untouched avoids half-parsed state.
+    return result;
+}
+
+}
+
+// Hand-rolled instead of atoi() because atoi silently maps junk to 0 and
+// gives no way to report which argument was wrong.
+inline ParseResult parseArgs(int argc, char** argv) {
+    ParseResult result;
+    bool hasWordCount = false;
+    bool hasDuration = false;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "-h" || arg == "--help") {
+            result.args.showHelp = true;
+            // Short-circuit so help works without validating anything after it.
+            return result;
+        }
+        if (arg == "-t") {
+            if (hasDuration) return args_detail::fail("duplicate -t option");
+            if (i + 1 >= argc) return args_detail::fail("missing value for -t");
+            std::string value = argv[++i];
+            // Accept the 20s form shown in help while still rejecting 20ss:
+            // only one trailing s/S is stripped before numeric parsing.
+            if (!value.empty() && (value.back() == 's' || value.back() == 'S')) {
+                value.pop_back();
+            }
+            uint64_t seconds = 0;
+            if (!args_detail::parseUint64(value, seconds)) {
+                return args_detail::fail("invalid duration: " + std::string(argv[i]));
+            }
+            if (seconds < 1 || seconds > MAX_TIMED_SECONDS) {
+                // One second minimum prevents an instant zero-length run; the
+                // upper bound keeps accidental huge durations from being accepted.
+                return args_detail::fail("duration must be between 1 and " +
+                                         std::to_string(MAX_TIMED_SECONDS) +
+                                         " seconds");
+            }
+            hasDuration = true;
+            result.args.mode = Args::Mode::Timed;
+            result.args.durationSeconds = static_cast<double>(seconds);
+            continue;
+        }
+        if (arg == "--seed") {
+            if (result.args.hasSeed) return args_detail::fail("duplicate --seed option");
+            if (i + 1 >= argc) return args_detail::fail("missing value for --seed");
+            uint64_t seed = 0;
+            // mt19937 accepts a 32-bit seed; check the bound before casting so
+            // oversized values fail loudly instead of wrapping silently.
+            if (!args_detail::parseUint64(argv[i + 1], seed) ||
+                seed > UINT32_MAX) {
+                return args_detail::fail("invalid seed: " + std::string(argv[i + 1]));
+            }
+            result.args.hasSeed = true;
+            result.args.seed = static_cast<uint32_t>(seed);
+            ++i;
+            continue;
+        }
+        if (!arg.empty() && arg[0] == '-') {
+            return args_detail::fail("unknown option: " + arg);
+        }
+        // A second positional value is ambiguous, so reject it instead of
+        // letting the last one win without telling the user.
+        if (hasWordCount) return args_detail::fail("unexpected argument: " + arg);
+        uint64_t words = 0;
+        if (!args_detail::parseUint64(arg, words)) {
+            return args_detail::fail("invalid word count: " + arg);
+        }
+        if (words < 1 || words > static_cast<uint64_t>(MAX_WORDS)) {
+            // Validate after parsing rather than clamping; a typo like 250
+            // should tell the user the limit instead of silently using 200.
+            return args_detail::fail("word count must be between 1 and " +
+                                     std::to_string(MAX_WORDS));
+        }
+        hasWordCount = true;
+        result.args.wordCount = static_cast<int>(words);
+    }
+
+    // Timed mode generates its own stream of words, so a word count has no
+    // meaning there. Rejecting the combination avoids surprising precedence.
+    if (hasDuration && hasWordCount) {
+        return args_detail::fail("cannot combine a word count with -t");
+    }
+    return result;
+}
