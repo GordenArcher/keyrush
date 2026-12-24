@@ -46,13 +46,25 @@ make
 - **Time:** seconds taken to finish (or the timed duration)
 - In timed mode the text keeps extending as you type and the test ends at the deadline.
 
+## Web UI
+
+A static, dependency-free rich UI lives in `web/` with no build step:
+
+```bash
+make web-serve
+# open http://localhost:8080
+```
+
+It includes words and timed modes, word-count and duration pickers, punctuation and numbers toggles, live WPM/accuracy/timer, a centered 3-line typing viewport, and a results card. Press `Tab` to restart, `Backspace` to fix a mistake, and `Enter` on results for a new test.
+
 ## Tests
 
 ```bash
-make test
+make test       # C++ unit tests
+make web-test   # web game logic tests (requires Node)
 ```
 
-Covers argument parsing, stats math, word generation, UTF-8 input, escape sequence handling, line wrapping, and game state transitions.
+C++ tests cover argument parsing, stats math, word generation, UTF-8 input, escape sequence handling, line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, and game state logic.
 
 ## License
 

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>keyrush</title>
+  <link rel="stylesheet" href="./styles/theme.css">
+  <link rel="stylesheet" href="./styles/layout.css">
+  <link rel="stylesheet" href="./styles/test.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="keyrush home">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="4" y="7" width="24" height="18" rx="4" stroke="currentColor" stroke-width="2.4"/>
+          <path d="M9 13h2M13 13h2M17 13h2M21 13h2M9 17h2M13 17h2M17 17h2M21 17h2M11 21h10"
+                stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span>keyrush</span>
+      </a>
+
+      <nav class="toolbar" aria-label="Test settings">
+        <div class="chip-group" id="option-group">
+          <button type="button" class="chip" data-option="punctuation">@ punctuation</button>
+          <button type="button" class="chip" data-option="numbers"># numbers</button>
+        </div>
+        <div class="chip-group" id="mode-group">
+          <button type="button" class="chip" data-mode="time">time</button>
+          <button type="button" class="chip" data-mode="words">words</button>
+        </div>
+        <div class="chip-group" id="value-group"></div>
+      </nav>
+    </header>
+
+    <main class="stage">
+      <section class="test" id="test-section" aria-label="Typing test">
+        <div class="test-meta">
+          <span id="test-label">25 words</span>
+        </div>
+
+        <div class="words-viewport" id="words-viewport">
+          <div class="words" id="words"></div>
+          <div class="caret" id="caret" aria-hidden="true"></div>
+        </div>
+
+        <div class="live-stats" id="live-stats">
+          <div class="stat">
+            <span class="stat-label">wpm</span>
+            <strong class="stat-value" id="stat-wpm">0</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">acc</span>
+            <strong class="stat-value" id="stat-acc">100%</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label" id="stat-time-label">time</span>
+            <strong class="stat-value" id="stat-time">0.0s</strong>
+          </div>
+        </div>
+
+        <div class="progress" id="progress" role="progressbar" aria-label="Timed test progress"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </section>
+
+      <section class="results" id="results-section" hidden aria-live="polite">
+        <div class="result-hero">
+          <span class="result-label">wpm</span>
+          <span class="result-big" id="result-wpm">0</span>
+        </div>
+        <div class="result-metrics">
+          <div class="result-metric">
+            <span class="result-label">acc</span>
+            <strong id="result-acc">100%</strong>
+          </div>
+          <div class="result-metric">
+            <span class="result-label">time</span>
+            <strong id="result-time">0s</strong>
+          </div>
+          <div class="result-metric">
+            <span class="result-label">chars</span>
+            <strong id="result-chars">0</strong>
+          </div>
+        </div>
+        <button type="button" class="next-btn" id="next-btn">
+          next test <kbd>tab</kbd>
+        </button>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span class="hint"><kbd>tab</kbd> restart test</span>
+      <span class="hint"><kbd>backspace</kbd> fix mistake</span>
+    </footer>
+  </div>
+
+  <script type="module" src="./scripts/main.js"></script>
+</body>
+</html>
