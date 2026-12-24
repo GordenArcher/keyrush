@@ -8,7 +8,7 @@
 #include "input/KeyReaderTest.hpp"
 #include "input/Utf8Test.hpp"
 #include "terminal/RenderTest.hpp"
-#include "terminal/WrapTest.hpp"
+#include "terminal/WordLaneTest.hpp"
 
 // Registers groups explicitly instead of using static registration, which
 // would depend on link order and hidden globals. One place lists the suite.
@@ -20,7 +20,7 @@ int main() {
     key_reader_test::registerTests(runner);
     words_test::registerTests(runner);
     game_state_test::registerTests(runner);
-    wrap_test::registerTests(runner);
+    word_lane_test::registerTests(runner);
     render_test::registerTests(runner);
     return runner.run();
 }

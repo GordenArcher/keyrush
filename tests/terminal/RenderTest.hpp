@@ -20,20 +20,30 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(render::horizontalPadding(4), 0);
     });
 
-    runner.add("render content column is centered and capped on wide screens", [] {
-        const render::ContentColumn wide = render::contentColumn(180);
-        CHECK_EQ(wide.width, 54);
-        CHECK_EQ(wide.left, 62);
-        // The column plus guard column must fit inside the terminal.
-        CHECK(wide.left + wide.width < 180);
+    runner.add("render lane layout centers and sizes three columns", [] {
+        const render::LaneLayout wide = render::laneLayout(160);
+        CHECK_EQ(wide.laneWidth, 100);
+        CHECK_EQ(wide.laneLeft, 29);
+        CHECK_EQ(wide.ghostWidth, 14);
+        CHECK_EQ(wide.telemetryWidth, 20);
+        CHECK_EQ(wide.gap, 3);
+        CHECK_EQ(wide.centerWidth, 60);
+        CHECK_EQ(wide.ghostWidth + wide.gap + wide.centerWidth + wide.gap +
+                     wide.telemetryWidth,
+                 wide.laneWidth);
 
-        const render::ContentColumn narrow = render::contentColumn(40);
-        CHECK_EQ(narrow.left, 3);
-        CHECK_EQ(narrow.width, 33);
+        const render::LaneLayout normal = render::laneLayout(80);
+        CHECK_EQ(normal.laneLeft, 3);
+        CHECK_EQ(normal.laneWidth, 73);
+        CHECK_EQ(normal.ghostWidth, 12);
+        CHECK_EQ(normal.telemetryWidth, 14);
+        CHECK_EQ(normal.centerWidth, 45);
 
-        const render::ContentColumn tiny = render::contentColumn(10);
-        CHECK_EQ(tiny.left, 1);
-        CHECK_EQ(tiny.width, 7);
+        const render::LaneLayout narrow = render::laneLayout(40);
+        CHECK_EQ(narrow.laneWidth, 33);
+        CHECK(narrow.ghostWidth + narrow.telemetryWidth + narrow.centerWidth +
+                     2 * narrow.gap <=
+                 narrow.laneWidth);
     });
 
     runner.add("render progress bar width clamps to content", [] {

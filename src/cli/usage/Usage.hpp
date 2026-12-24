@@ -16,11 +16,13 @@ constexpr const char* USAGE_TEXT =
     "  -t <seconds>              timed mode with a live countdown\n"
     "  -p, --punctuation         add punctuation and sentence capitals\n"
     "  -n, --numbers             mix numbers into the text\n"
+    "  --halo, --no-halo         show or hide amber active-word halo (default on)\n"
     "  --seed <number>           reproducible word sequence\n"
     "  -h, --help                show this help\n"
     "\n"
     "keys:\n"
     "  type                      type the highlighted text\n"
     "  backspace                 fix a mistake (still costs accuracy)\n"
+    "  `                         toggle amber halo mid-test\n"
     "  r / tab                   retry after finishing\n"
     "  esc / ctrl+c              quit\n";

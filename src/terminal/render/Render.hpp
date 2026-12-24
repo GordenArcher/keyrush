@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -10,54 +11,77 @@
 #include <vector>
 
 #include "game/state/GameState.hpp"
-#include "terminal/render/Wrap.hpp"
+#include "terminal/render/WordLane.hpp"
 #include "terminal/size/TerminalSize.hpp"
 
 namespace render {
 
-// ANSI SGR codes kept as named constants so the layout code below stays
-// readable instead of repeating escape sequences everywhere. The focus
-// variants let completed lines recede while the active line stays bright.
+// Truecolor ink/ember palette shared with the web UI so both surfaces read as
+// the same product. Modern terminals support 24-bit SGR; older ones degrade
+// gracefully by ignoring the color part.
 constexpr const char* COLOR_RESET = "\033[0m";
-constexpr const char* COLOR_DIM = "\033[90m";
-constexpr const char* COLOR_CORRECT = "\033[32m";
-constexpr const char* COLOR_DONE_CORRECT = "\033[2;32m";
-constexpr const char* COLOR_WRONG = "\033[41m";
-// Yellow accent mirrors the reference caret and timed progress fill. Underline
-// plus bold keeps the caret visible on glyphs and on trailing space cells.
-constexpr const char* COLOR_ACCENT = "\033[33m";
-constexpr const char* COLOR_CURSOR = "\033[1;4;33m";
-constexpr const char* COLOR_BOLD = "\033[1m";
+constexpr const char* COLOR_DIM = "\033[38;2;91;95;106m";
+constexpr const char* COLOR_GHOST = "\033[38;2;102;106;116m";
+constexpr const char* COLOR_MID = "\033[38;2;155;157;163m";
+constexpr const char* COLOR_ACCENT = "\033[38;2;245;196;81m";
+constexpr const char* COLOR_ACCENT_BOLD = "\033[1;38;2;245;196;81m";
+constexpr const char* COLOR_CURSOR = "\033[1;4;38;2;245;196;81m";
+constexpr const char* COLOR_TEXT_BOLD = "\033[1;38;2;236;233;223m";
+constexpr const char* COLOR_ERROR_BOLD = "\033[1;38;2;255;92;114m";
+constexpr const char* COLOR_ACTIVE_UNTYPED = "\033[1;38;2;155;157;163m";
+constexpr const char* COLOR_DONE_PIP = "\033[38;2;140;116;48m";
+constexpr const char* HALO_INNER_BG = "\033[48;2;44;37;22m";
+constexpr const char* HALO_OUTER_BG = "\033[48;2;30;27;21m";
 
-// Fixed rows around the wrapped text block: mode label above, stats and
-// optional timed progress bar below, plus the top wordmark and bottom hint.
-// The viewport row budget is derived from these plus the gaps below, so changing
-// emitted rows without updating these constants will clip content.
+// Lane row accounting. The centered block is 5 telemetry-sized rows, one gap,
+// then the pips/progress row; brand and hint stay pinned to the top and bottom.
 constexpr int TOP_BRAND_ROWS = 1;
 constexpr int BOTTOM_HINT_ROWS = 1;
-constexpr int MODE_LABEL_ROWS = 1;
-constexpr int STATS_ROWS = 1;
-constexpr int TIMED_PROGRESS_ROWS = 1;
+constexpr int LANE_ROWS = 5;
 constexpr int SECTION_GAP_ROWS = 1;
-constexpr int LINE_SPACING_ROWS = 1;
+constexpr int PROGRESS_ROWS = 1;
 
-// Horizontal margins keep the typing block from touching the terminal edges.
-// The divider shrinks the margin on narrow terminals instead of eating the
-// whole readable width, and one extra column stays unused for auto-wrap safety.
 constexpr int HORIZONTAL_PADDING = 3;
 constexpr int PADDING_SHRINK_DIVISOR = 6;
-// Wide terminals get a centered reading column instead of one stretched line
-// with header elements pushed to opposite sides. 54 cells makes 25 words fill
-// three roomy lines, approximating larger type without changing terminal font.
-constexpr int MAX_CONTENT_WIDTH = 54;
+constexpr int MAX_LANE_WIDTH = 100;
+constexpr int MIN_GHOST_WIDTH = 8;
+constexpr int MAX_GHOST_WIDTH = 14;
+constexpr int MIN_TELEMETRY_WIDTH = 14;
+constexpr int MAX_TELEMETRY_WIDTH = 20;
+constexpr int MIN_CENTER_WIDTH = 8;
+constexpr int WIDE_LANE_GAP = 3;
+constexpr int NARROW_LANE_GAP = 1;
+constexpr int WIDE_LANE_THRESHOLD = 80;
+
 constexpr int MAX_PROGRESS_BAR = 36;
 constexpr int MIN_PROGRESS_BAR = 8;
 constexpr int PROGRESS_BAR_MARGIN = 4;
+constexpr int MAX_METER_WPM = 120;
+constexpr int HALO_SIDE_PAD = 3;
+constexpr int PIPS_MAX_WORDS = 40;
+constexpr int FULL_HINT_MIN_WIDTH = 47;
+constexpr int SHORT_HINT_MIN_WIDTH = 31;
+constexpr double TIMED_WARNING_SECONDS = 5.0;
 
-constexpr std::string_view BRAND = "keyrush";
+// Presentation-only settings passed from main. Keeping them out of GameState
+// means toggling halo never touches text, timer, or score.
+struct RenderOptions {
+    bool halo = true;
+    bool punctuation = false;
+    bool numbers = false;
+};
 
-// Small pure layout helpers. Keeping centering math separate from escape code
-// emission makes the calculation testable without capturing terminal output.
+struct LaneLayout {
+    int laneLeft = 0;
+    int laneWidth = 0;
+    int ghostWidth = 0;
+    int centerWidth = 0;
+    int telemetryWidth = 0;
+    int gap = 0;
+};
+
+// Small pure layout helpers stay separated from escape emission so the math
+// can be tested without a pseudo terminal.
 inline int verticalTopPadding(int terminalRows, int contentRows) {
     if (contentRows <= 0 || terminalRows <= contentRows) return 0;
     return (terminalRows - contentRows) / 2;
@@ -68,26 +92,34 @@ inline int horizontalPadding(int terminalCols) {
     return std::min(HORIZONTAL_PADDING, available / PADDING_SHRINK_DIVISOR);
 }
 
-struct ContentColumn {
-    int left = 0;
-    int width = 1;
-};
-
-// Resolves where the typing column starts and how wide it may get. The last
-// terminal column is reserved for auto-wrap safety, then the column is capped
-// at MAX_CONTENT_WIDTH and centered inside the remaining usable width. On
-// narrow terminals the cap does not bind and margins just shrink gracefully.
-inline ContentColumn contentColumn(int terminalCols) {
-    const int usable = std::max(1, terminalCols - 1);
+// Resolves the three-column Spotlight Lane grid. Wide terminals cap the lane
+// width and center it; narrow ones shrink the ghost and telemetry columns so
+// the hero word still keeps a usable center column.
+inline LaneLayout laneLayout(int terminalCols) {
     const int margin = horizontalPadding(terminalCols);
-    const int available = std::max(1, usable - 2 * margin);
-    const int width = std::min(MAX_CONTENT_WIDTH, available);
-    const int left = margin + (available - width) / 2;
-    return ContentColumn{left, width};
+    const int usable = std::max(1, terminalCols - 2 * margin - 1);
+    const int laneWidth = std::min(MAX_LANE_WIDTH, usable);
+    const int laneLeft = margin + (usable - laneWidth) / 2;
+
+    int ghostWidth = std::clamp(laneWidth / 6, MIN_GHOST_WIDTH, MAX_GHOST_WIDTH);
+    int telemetryWidth =
+        std::clamp(laneWidth / 5, MIN_TELEMETRY_WIDTH, MAX_TELEMETRY_WIDTH);
+    int gap = laneWidth >= WIDE_LANE_THRESHOLD ? WIDE_LANE_GAP : NARROW_LANE_GAP;
+
+    if (ghostWidth + telemetryWidth + 2 * gap + MIN_CENTER_WIDTH > laneWidth) {
+        gap = 0;
+        const int remaining = std::max(1, laneWidth - MIN_CENTER_WIDTH);
+        ghostWidth = std::min(ghostWidth, remaining / 2);
+        telemetryWidth = std::min(telemetryWidth, remaining - ghostWidth);
+    }
+    const int centerWidth = std::max(
+        1, laneWidth - ghostWidth - telemetryWidth - 2 * gap);
+    return LaneLayout{laneLeft, laneWidth, ghostWidth, centerWidth,
+                      telemetryWidth, gap};
 }
 
-// Clamps the bar width between readable minimum and aesthetic maximum while
-// never letting it grow wider than the content area on tiny terminals.
+// Clamps the timed bar width between a readable minimum and aesthetic maximum
+// while keeping it inside the lane on small terminals.
 inline int progressBarWidth(int contentWidth) {
     const int safeWidth = std::max(1, contentWidth);
     const int upper = std::min(MAX_PROGRESS_BAR, safeWidth);
@@ -106,19 +138,12 @@ inline void endFrame(std::string& out) {
     std::cout << out << std::flush;
 }
 
-// Clears a whole row and advances so leftover text from a previous frame
-// cannot show through vertical padding or the blank line between wrapped lines.
 inline void appendBlankLine(std::string& out) { out += "\033[K\n"; }
 
-// Centering math can produce negative indent on very narrow terminals, so clamp
-// before converting to a repeat count. Side-effect writer keeps call sites terse.
-inline void indent(std::string& out, int count) {
-    out.append(static_cast<size_t>(std::max(0, count)), ' ');
+inline void appendSpaces(std::string& out, int count) {
+    if (count > 0) out.append(static_cast<size_t>(count), ' ');
 }
 
-// Fixed precision keeps HUD columns from shifting as numbers change width.
-// ostringstream avoids printf buffer sizing and composes cleanly with string
-// concatenation in the HUD builders.
 inline std::string formatFixed(double value, int precision = 1) {
     std::ostringstream stream;
     stream << std::fixed << std::setprecision(precision) << value;
@@ -129,80 +154,355 @@ inline std::string formatFixed(double value, int precision = 1) {
 // before they start typing.
 inline std::string modeLabel(const GameState& game) {
     if (game.timed()) {
-        // Duration is parsed as whole seconds; zero precision renders 20.0 as
-        // 20s so the header matches the CLI spelling.
         return formatFixed(game.durationSeconds(), 0) + "s timed";
     }
-    // Singular avoids the "1 words" header looking like a bug on one-word runs.
     const int words = game.wordCount();
     return std::to_string(words) + (words == 1 ? " word" : " words");
 }
 
-// Plain stats text without escape codes so the caller can center it by byte
-// length; every character here is ASCII, so size equals visible width.
-inline std::string statsText(const GameState& game, GameState::TimePoint now) {
-    std::string line = "WPM " + formatFixed(game.wpm(now)) +
-                       "   ACC " + formatFixed(game.accuracy()) + "%   ";
-    // Timed shows countdown so urgency is the primary number; word mode shows
-    // elapsed time because it counts up until the text is finished.
-    if (game.timed()) {
-        line += "TIME " + formatFixed(game.remainingSeconds(now)) + "s";
+// Word list comes from the same ASCII bank so character count equals byte
+// count; truncation only needs to care about cells and one ellipsis glyph.
+inline std::string fitPlain(const std::string& text, int width) {
+    if (width <= 0) return "";
+    if (static_cast<int>(text.size()) <= width) return text;
+    if (width == 1) return "\xe2\x80\xa6";
+    return text.substr(0, static_cast<size_t>(width - 1)) + "\xe2\x80\xa6";
+}
+
+inline void appendHaloSpaces(std::string& out, int cells, const char* bg) {
+    if (cells <= 0) return;
+    out += bg;
+    out.append(static_cast<size_t>(cells), ' ');
+    out += COLOR_RESET;
+}
+
+// Builds the centered hero row. Letters are spaced when the center column is
+// wide enough, which approximates a larger font using terminal cells while
+// keeping caret and state colours aligned. Halo padding is only applied when
+// the setting is on and there is room, so narrow terminals stay intact.
+inline std::string buildActiveColumn(const std::string& text,
+                                     const WordToken& token,
+                                     const std::vector<std::string>& typed,
+                                     int centerWidth, bool halo) {
+    const size_t cursor = typed.size();
+    const size_t charCount = token.end - token.start;
+    if (charCount == 0) return std::string(static_cast<size_t>(centerWidth), ' ');
+
+    const int haloPad = halo ? HALO_SIDE_PAD : 0;
+    const bool spaced =
+        centerWidth >= static_cast<int>(2 * charCount + 1) + 2 * haloPad;
+    const int wordWidth = spaced ? static_cast<int>(2 * charCount + 1)
+                                 : static_cast<int>(charCount + 1);
+    const int sidePad =
+        halo ? std::min(HALO_SIDE_PAD, std::max(0, (centerWidth - wordWidth) / 2))
+             : 0;
+    const bool useHalo = halo && sidePad > 0;
+    const int bandWidth = wordWidth + 2 * sidePad;
+    const int leftPad = std::max(0, (centerWidth - bandWidth) / 2);
+    const int rightPad = std::max(0, centerWidth - leftPad - bandWidth);
+
+    std::string out;
+    appendSpaces(out, leftPad);
+
+    const int outerPad = sidePad > 1 ? sidePad - 1 : 0;
+    if (useHalo) {
+        appendHaloSpaces(out, outerPad, HALO_OUTER_BG);
+        appendHaloSpaces(out, sidePad - outerPad, HALO_INNER_BG);
+    }
+
+    const auto appendCell = [&](const std::string& glyph, const char* fg) {
+        if (useHalo) out += HALO_INNER_BG;
+        out += fg;
+        out += glyph;
+        out += COLOR_RESET;
+    };
+    const auto appendGap = [&]() {
+        if (useHalo) {
+            appendHaloSpaces(out, 1, HALO_INNER_BG);
+        } else {
+            out += ' ';
+        }
+    };
+
+    for (size_t i = 0; i < charCount; ++i) {
+        const size_t globalIndex = token.start + i;
+        const char expected = text[globalIndex];
+        std::string glyph(1, expected);
+        const char* fg = COLOR_ACTIVE_UNTYPED;
+        if (globalIndex < cursor) {
+            const bool ok =
+                globalIndex < typed.size() && typed[globalIndex].size() == 1 &&
+                typed[globalIndex][0] == expected;
+            if (ok) {
+                fg = COLOR_TEXT_BOLD;
+            } else {
+                fg = COLOR_ERROR_BOLD;
+                if (globalIndex < typed.size()) glyph = typed[globalIndex];
+            }
+        } else if (globalIndex == cursor) {
+            fg = COLOR_CURSOR;
+        }
+        appendCell(glyph, fg);
+        if (spaced) appendGap();
+    }
+
+    // Trailing cursor cell lets the caret sit on the separator space after the
+    // word without changing the hero width between letters and space presses.
+    if (cursor >= token.end) {
+        appendCell(" ", COLOR_CURSOR);
     } else {
-        line += "TIME " + formatFixed(game.elapsedSeconds(now)) + "s";
+        appendGap();
     }
-    return line;
+
+    if (useHalo) {
+        appendHaloSpaces(out, sidePad - outerPad, HALO_INNER_BG);
+        appendHaloSpaces(out, outerPad, HALO_OUTER_BG);
+    }
+    appendSpaces(out, rightPad);
+    return out;
 }
 
-// Draws the progress bar at the requested width. Clamping happens in
-// progressBarWidth before this runs, but guard >0 so a zero width cannot loop
-// strangely if a caller passes an unvalidated value.
-inline std::string progressBar(const GameState& game, GameState::TimePoint now,
-                               int barWidth) {
-    const int width = std::max(1, barWidth);
-    // Word mode never calls this, but guard divide by zero in case a malformed
-    // duration reaches rendering.
-    const double progress =
-        game.durationSeconds() > 0.0
-            ? game.elapsedSeconds(now) / game.durationSeconds()
-            : 0.0;
-    // Clamp before scaling so elapsed past the deadline cannot overflow the bar.
-    const int filled = static_cast<int>(
-        std::round(std::clamp(progress, 0.0, 1.0) * width));
-    std::string bar;
-    for (int i = 0; i < width; ++i) {
-        // Filled cells carry the yellow accent, remaining track stays quiet grey.
-        bar += (i < filled) ? COLOR_ACCENT : COLOR_DIM;
-        bar += (i < filled) ? "\xe2\x96\x88" : "\xe2\x96\x91";
-        bar += COLOR_RESET;
-    }
-    return bar;
+inline std::vector<std::string> buildGhostRows(const std::string& nextText,
+                                               int ghostWidth) {
+    std::vector<std::string> rows(LANE_ROWS, "");
+    if (nextText.empty()) return rows;
+    const auto rightAlign = [&](const std::string& styled, int visible) {
+        return std::string(static_cast<size_t>(std::max(0, ghostWidth - visible)),
+                           ' ') +
+               styled;
+    };
+    rows[1] = rightAlign(std::string(COLOR_DIM) + "NEXT " + COLOR_RESET +
+                             COLOR_ACCENT + "\xe2\x86\x92" + COLOR_RESET,
+                         6);
+    const std::string fitted = fitPlain(nextText, ghostWidth);
+    rows[2] = rightAlign(
+        std::string(COLOR_GHOST) + fitted + COLOR_RESET,
+        static_cast<int>(fitted.size()));
+    return rows;
 }
 
-// Finished view is a compact card centered both horizontally and vertically
-// on the alternate screen. Elapsed time comes from the stored finish time so
-// these numbers freeze while the player reads them.
+inline std::string buildTelemetryRow(const std::string& content,
+                                     int visibleWidth, int telemetryWidth) {
+    std::string out = std::string(COLOR_DIM) + "\xe2\x94\x82" + COLOR_RESET + " ";
+    out += content;
+    appendSpaces(out, telemetryWidth - 2 - visibleWidth);
+    return out;
+}
+
+inline std::vector<std::string> buildTelemetryRows(
+    const GameState& game, GameState::TimePoint now, int telemetryWidth) {
+    std::vector<std::string> rows(
+        LANE_ROWS, buildTelemetryRow("", 0, telemetryWidth));
+    const int contentWidth = std::max(1, telemetryWidth - 2);
+    const double wpmValue = game.wpm(now);
+    const std::string wpmText =
+        std::to_string(static_cast<int>(std::llround(wpmValue)));
+
+    rows[0] = buildTelemetryRow(
+        std::string(COLOR_DIM) + "WPM" + COLOR_RESET, 3, telemetryWidth);
+    rows[1] = buildTelemetryRow(
+        std::string(COLOR_TEXT_BOLD) + wpmText + COLOR_RESET,
+        static_cast<int>(wpmText.size()), telemetryWidth);
+
+    const int barWidth = std::clamp(contentWidth, 6, 12);
+    const double ratio =
+        std::clamp(wpmValue / MAX_METER_WPM, 0.0, 1.0);
+    const int filled = static_cast<int>(std::llround(ratio * barWidth));
+    std::string meter;
+    for (int i = 0; i < barWidth; ++i) {
+        meter += (i < filled) ? COLOR_ACCENT : COLOR_DIM;
+        meter += (i < filled) ? "\xe2\x96\x88" : "\xe2\x96\x91";
+        meter += COLOR_RESET;
+    }
+    rows[2] = buildTelemetryRow(meter, barWidth, telemetryWidth);
+
+    const double accuracyValue = game.keys() == 0 ? 100.0 : game.accuracy();
+    const std::string accuracyText =
+        std::to_string(static_cast<int>(std::llround(accuracyValue))) + "%";
+    rows[3] = buildTelemetryRow(
+        std::string(COLOR_DIM) + "ACC  " + COLOR_RESET + COLOR_TEXT_BOLD +
+            accuracyText + COLOR_RESET,
+        5 + static_cast<int>(accuracyText.size()), telemetryWidth);
+
+    const bool isTimed = game.timed();
+    const double timeValue =
+        isTimed ? game.remainingSeconds(now) : game.elapsedSeconds(now);
+    const std::string timeText = formatFixed(timeValue, 1) + "s";
+    const bool warning = isTimed && game.started() && !game.finished() &&
+                         timeValue <= TIMED_WARNING_SECONDS;
+    const char* timeColor = warning ? COLOR_ERROR_BOLD : COLOR_TEXT_BOLD;
+    rows[4] = buildTelemetryRow(
+        std::string(COLOR_DIM) + (isTimed ? "LEFT " : "TIME ") + COLOR_RESET +
+            timeColor + timeText + COLOR_RESET,
+        5 + static_cast<int>(timeText.size()), telemetryWidth);
+    return rows;
+}
+
+inline std::string buildProgressRow(const GameState& game,
+                                    const std::vector<WordToken>& tokens,
+                                    size_t activeIndex,
+                                    GameState::TimePoint now,
+                                    const LaneLayout& lane) {
+    std::string content;
+    int contentWidth = 0;
+
+    if (game.timed()) {
+        const int barWidth = progressBarWidth(lane.laneWidth);
+        const double progress = game.durationSeconds() > 0.0
+                                    ? game.elapsedSeconds(now) / game.durationSeconds()
+                                    : 0.0;
+        const int filled = static_cast<int>(
+            std::llround(std::clamp(progress, 0.0, 1.0) * barWidth));
+        for (int i = 0; i < barWidth; ++i) {
+            content += (i < filled) ? COLOR_ACCENT : COLOR_DIM;
+            content += (i < filled) ? "\xe2\x96\x88" : "\xe2\x96\x91";
+            content += COLOR_RESET;
+        }
+        contentWidth = barWidth;
+    } else {
+        const size_t count = tokens.size();
+        if (count > 0 && count <= static_cast<size_t>(PIPS_MAX_WORDS) &&
+            count <= static_cast<size_t>(lane.laneWidth)) {
+            const bool spaced =
+                static_cast<int>(count * 2 - 1) <= lane.laneWidth;
+            for (size_t i = 0; i < count; ++i) {
+                if (i < activeIndex) {
+                    content += COLOR_DONE_PIP;
+                } else if (i == activeIndex) {
+                    content += COLOR_ACCENT_BOLD;
+                } else {
+                    content += COLOR_DIM;
+                }
+                content += "\xe2\x97\x8f";
+                content += COLOR_RESET;
+                contentWidth += 1;
+                if (spaced && i + 1 < count) {
+                    content += ' ';
+                    contentWidth += 1;
+                }
+            }
+        } else if (count > 0) {
+            // Too many words for pips on this width; compact bar + count keeps
+            // one row without wrapping or clipping the lane.
+            const std::string label =
+                " " + std::to_string(activeIndex) + "/" + std::to_string(count);
+            const int barWidth = std::min(
+                24, std::max(1, lane.laneWidth - static_cast<int>(label.size())));
+            const int filled = static_cast<int>(
+                std::llround((static_cast<double>(activeIndex) /
+                              static_cast<double>(count)) *
+                             barWidth));
+            for (int i = 0; i < barWidth; ++i) {
+                content += (i < filled) ? COLOR_ACCENT : COLOR_DIM;
+                content += (i < filled) ? "\xe2\x96\x88" : "\xe2\x96\x91";
+                content += COLOR_RESET;
+            }
+            content += std::string(COLOR_DIM) + label + COLOR_RESET;
+            contentWidth = barWidth + static_cast<int>(label.size());
+        }
+    }
+
+    const int leftPad =
+        std::max(0, (lane.laneWidth - contentWidth) / 2);
+    const int rightPad =
+        std::max(0, lane.laneWidth - leftPad - contentWidth);
+    return std::string(static_cast<size_t>(leftPad), ' ') + content +
+           std::string(static_cast<size_t>(rightPad), ' ');
+}
+
+inline std::string buildConfigSummary(const GameState& game,
+                                      const RenderOptions& options,
+                                      int& visibleWidth) {
+    std::string out;
+    const auto addBadge = [&](const char* glyph, bool active) {
+        out += active ? COLOR_ACCENT_BOLD : COLOR_DIM;
+        out += glyph;
+        out += COLOR_RESET;
+        out += ' ';
+    };
+    addBadge("@", options.punctuation);
+    addBadge("#", options.numbers);
+    addBadge("\xe2\x97\x89", options.halo);
+    const std::string label = modeLabel(game);
+    out += std::string(COLOR_MID) + label + COLOR_RESET;
+    visibleWidth = 6 + static_cast<int>(label.size());
+    return out;
+}
+
+inline void appendHeader(std::string& out, const GameState& game,
+                         const RenderOptions& options, int cols) {
+    const int margin = horizontalPadding(cols);
+    int summaryWidth = 0;
+    const std::string summary =
+        buildConfigSummary(game, options, summaryWidth);
+    const int brandWidth = 7;
+    const int summaryStart = cols - margin - summaryWidth;
+    appendSpaces(out, margin);
+    out += std::string(COLOR_ACCENT_BOLD) + "keyrush" + COLOR_RESET;
+    if (summaryStart > margin + brandWidth) {
+        appendSpaces(out, summaryStart - (margin + brandWidth));
+        out += summary;
+    }
+    out += "\033[K\n";
+}
+
+inline std::string buildHint(int laneWidth, int& visibleWidth) {
+    visibleWidth = 0;
+    const bool full = laneWidth >= FULL_HINT_MIN_WIDTH;
+    if (!full && laneWidth < SHORT_HINT_MIN_WIDTH) return "";
+
+    std::string out;
+    int width = 0;
+    const auto appendPart = [&](std::string_view key, std::string_view label,
+                                bool first) {
+        if (!first) {
+            out += "   ";
+            width += 3;
+        }
+        out += COLOR_TEXT_BOLD;
+        out += key;
+        out += COLOR_RESET;
+        out += ' ';
+        out += COLOR_DIM;
+        out += label;
+        out += COLOR_RESET;
+        width += static_cast<int>(key.size()) + 1 +
+                 static_cast<int>(label.size());
+    };
+
+    appendPart("tab", "restart", true);
+    if (full) appendPart("backspace", "fix", false);
+    appendPart("`", "halo", false);
+    appendPart("esc", "quit", false);
+    visibleWidth = width;
+    return out;
+}
+
+// Finished view is a compact centered card. Elapsed comes from the stored
+// finish time so the numbers freeze while the player reads them.
 inline void drawResults(std::string& out, const GameState& game,
                         const TerminalSize& size, GameState::TimePoint now) {
-    struct ResultsLine {
+    struct ResultLine {
         std::string text;
         std::string_view style;
     };
-    // Round to whole seconds for the results summary; one decimal here adds
-    // noise next to the WPM line and the exact value lives in WPM itself.
-    const int elapsedWhole = static_cast<int>(std::llround(game.elapsedSeconds(now)));
-    const std::vector<ResultsLine> lines = {
-        {"keyrush results", COLOR_BOLD},
+    const int elapsedWhole =
+        static_cast<int>(std::llround(game.elapsedSeconds(now)));
+    const double accuracyValue = game.keys() == 0 ? 100.0 : game.accuracy();
+    const std::vector<ResultLine> lines = {
+        {"keyrush results", COLOR_ACCENT_BOLD},
         {"", {}},
-        {"WPM        " + formatFixed(game.wpm(now)), {}},
-        {"Accuracy   " + formatFixed(game.accuracy()) + "%", {}},
-        {"Time       " + std::to_string(elapsedWhole) + "s", {}},
-        {"Correct    " + std::to_string(game.correctChars()) + " chars", {}},
+        {"WPM        " + formatFixed(game.wpm(now)), COLOR_TEXT_BOLD},
+        {"Accuracy   " + formatFixed(accuracyValue) + "%", COLOR_TEXT_BOLD},
+        {"Time       " + std::to_string(elapsedWhole) + "s", COLOR_TEXT_BOLD},
+        {"Correct    " + std::to_string(game.correctChars()) + " chars",
+         COLOR_TEXT_BOLD},
         {"", {}},
         {"R / Tab  retry      Esc  quit", COLOR_DIM},
     };
 
     int cardWidth = 0;
-    for (const ResultsLine& line : lines) {
+    for (const ResultLine& line : lines) {
         cardWidth = std::max(cardWidth, static_cast<int>(line.text.size()));
     }
     const int leftPad = std::max(0, (size.cols - cardWidth) / 2);
@@ -210,181 +510,100 @@ inline void drawResults(std::string& out, const GameState& game,
         verticalTopPadding(size.rows, static_cast<int>(lines.size()));
     for (int i = 0; i < topPad; ++i) appendBlankLine(out);
 
-    for (const ResultsLine& line : lines) {
-        // Blank lines separate the title, stats, and hint groups without
-        // carrying trailing spaces that would trip terminal auto-wrap.
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const ResultLine& line = lines[i];
         if (line.text.empty()) {
             appendBlankLine(out);
             continue;
         }
-        indent(out, leftPad);
+        appendSpaces(out, leftPad);
         if (!line.style.empty()) out += line.style;
         out += line.text;
         if (!line.style.empty()) out += COLOR_RESET;
-        out += "\033[K\n";
+        out += "\033[K";
+        const bool lastLine = i + 1 == lines.size();
+        const bool lastRow =
+            topPad + static_cast<int>(i) == size.rows - 1;
+        if (!(lastLine && lastRow)) out += '\n';
     }
 }
 
-// Active view rebuilt per frame. Full redraw is cheap for a few hundred bytes
-// of text and avoids tracking cursor positions across wrapped lines and resizes.
+// Active Spotlight Lane view: brand strip, centered 3-column lane (ghost next
+// word, hero active word, telemetry), progress pips/bar, and anchored hint.
 inline void drawActive(std::string& out, const GameState& game,
-                       const TerminalSize& size, GameState::TimePoint now) {
-    // Timed mode adds a progress bar row, so the viewport row budget must
-    // subtract the matching header height.
-    // A bounded centered column keeps the header, stats, and text visually
-    // attached on ultrawide terminals while still filling small screens.
-    const ContentColumn column = contentColumn(size.cols);
-    const int leftPad = column.left;
-    const int contentWidth = column.width;
+                       const TerminalSize& size, GameState::TimePoint now,
+                       const RenderOptions& options) {
+    const LaneLayout lane = laneLayout(size.cols);
+    const std::vector<WordToken> tokens = splitWordTokens(game.text());
+    const size_t activeIndex =
+        findActiveWordIndex(tokens, game.typed().size());
+    const bool hasNext = activeIndex + 1 < tokens.size();
+    const std::string nextText =
+        hasNext ? tokenText(game.text(), tokens[activeIndex + 1]) : "";
 
-    // Fixed rows outside the wrapped text block: mode label, stats, gaps, and
-    // the timed progress bar. Available text rows are what remains on screen
-    // after brand and bottom hint rows are reserved.
-    const int timedRows = game.timed() ? TIMED_PROGRESS_ROWS : 0;
-    const int fixedBlockRows =
-        MODE_LABEL_ROWS + 2 * SECTION_GAP_ROWS + STATS_ROWS + timedRows;
-    const int availableTextRows = std::max(
-        1, size.rows - TOP_BRAND_ROWS - BOTTOM_HINT_ROWS - fixedBlockRows);
-    // Each wrapped line after the first costs its own row plus one blank
-    // spacing row; solving for line count keeps the viewport inside the screen.
-    const int maxTextLines = std::max(
-        1, (availableTextRows + LINE_SPACING_ROWS) / (LINE_SPACING_ROWS + 1));
-
-    const std::vector<TextLine> lines = wrapText(game.text(), contentWidth);
-    // Cursor is the next untyped index. Find its wrapped line so the viewport
-    // can scroll while keeping the active line visible.
-    const size_t cursorIndex = game.typed().size();
-
-    size_t cursorLine = 0;
-    for (size_t i = 0; i < lines.size(); ++i) {
-        if (cursorIndex >= lines[i].start && cursorIndex < lines[i].end) {
-            cursorLine = i;
-            break;
-        }
-        // Fallback to the last passed line handles a cursor sitting at the end
-        // of a non-finished text; finished runs render the results screen.
-        if (cursorIndex >= lines[i].end) cursorLine = i;
+    const std::vector<std::string> ghostRows =
+        buildGhostRows(nextText, lane.ghostWidth);
+    const std::vector<std::string> telemetryRows =
+        buildTelemetryRows(game, now, lane.telemetryWidth);
+    std::vector<std::string> centerRows(
+        LANE_ROWS, std::string(static_cast<size_t>(lane.centerWidth), ' '));
+    if (activeIndex < tokens.size()) {
+        centerRows[2] = buildActiveColumn(
+            game.text(), tokens[activeIndex], game.typed(), lane.centerWidth,
+            options.halo);
     }
-    // Once the text outgrows the screen, keep one finished line above the
-    // cursor so the player has a little context while the viewport scrolls.
-    // A one-line viewport has no room for that context, so it tracks the cursor.
-    const bool overflows = static_cast<int>(lines.size()) > maxTextLines;
-    size_t startLine = 0;
-    if (overflows) {
-        if (maxTextLines > 1 && cursorLine > 0) {
-            startLine = cursorLine - 1;
-        } else {
-            startLine = cursorLine;
-        }
-    }
-    // Clamp to available lines so tiny terminals never print past the bottom.
-    const size_t endLine =
-        std::min(lines.size(), startLine + static_cast<size_t>(maxTextLines));
 
-    const int visibleLines = static_cast<int>(endLine - startLine);
-    const int textRows =
-        visibleLines * (LINE_SPACING_ROWS + 1) - LINE_SPACING_ROWS;
-    const int blockRows = fixedBlockRows + textRows;
-    // Brand sits at top-left like a small wordmark, the hint anchors to the last
-    // row, and the mode + text + stats block centers between them.
+    const int contentRows = LANE_ROWS + SECTION_GAP_ROWS + PROGRESS_ROWS;
     const int centeredArea =
         std::max(1, size.rows - TOP_BRAND_ROWS - BOTTOM_HINT_ROWS);
-    const int topPad = verticalTopPadding(centeredArea, blockRows);
+    const int topPad = verticalTopPadding(centeredArea, contentRows);
 
-    indent(out, horizontalPadding(size.cols));
-    out += std::string(COLOR_ACCENT) + COLOR_BOLD + std::string(BRAND) +
-           COLOR_RESET + "\033[K\n";
+    appendHeader(out, game, options, size.cols);
     for (int i = 0; i < topPad; ++i) appendBlankLine(out);
 
-    // Mode label sits just above the text block like a small context label.
-    const std::string label = modeLabel(game);
-    const int labelPad =
-        std::max(0, (contentWidth - static_cast<int>(label.size())) / 2);
-    indent(out, leftPad + labelPad);
-    out += std::string(COLOR_DIM) + label + COLOR_RESET + "\033[K\n";
-    appendBlankLine(out);
-
-    // Wrong glyphs render as the actual typed character on red so the player
-    // sees what they hit, not only which target character they missed.
-    const std::vector<std::string>& typed = game.typed();
-    for (size_t lineIndex = startLine; lineIndex < endLine; ++lineIndex) {
-        // Blank spacing rows between wrapped lines make the text block feel
-        // roomier without changing the actual font or glyph size.
-        if (lineIndex != startLine) appendBlankLine(out);
-        indent(out, leftPad);
-        const TextLine& line = lines[lineIndex];
-        const bool completedLine = lineIndex < cursorLine;
-        for (size_t i = line.start; i < line.end; ++i) {
-            const char expected = game.text()[i];
-            if (i < typed.size()) {
-                const bool ok =
-                    typed[i].size() == 1 && typed[i][0] == expected;
-                if (ok) {
-                    // Completed lines dim their correct glyphs so the active
-                    // line stays the brightest thing on screen.
-                    out += completedLine ? COLOR_DONE_CORRECT : COLOR_CORRECT;
-                } else {
-                    out += COLOR_WRONG;
-                }
-                out += ok ? std::string(1, expected) : typed[i];
-                out += COLOR_RESET;
-            } else if (i == cursorIndex) {
-                // Yellow underline reads as a caret while keeping the next
-                // target glyph visible, including when that cell is a space.
-                out += COLOR_CURSOR;
-                out += expected;
-                out += COLOR_RESET;
-            } else {
-                // Untyped text stays one quiet grey like read-ahead prose; the
-                // typed glyphs and yellow caret carry the visual focus instead.
-                out += COLOR_DIM;
-                out += expected;
-                out += COLOR_RESET;
-            }
-        }
+    for (int row = 0; row < LANE_ROWS; ++row) {
+        appendSpaces(out, lane.laneLeft);
+        out += ghostRows[row];
+        appendSpaces(out, lane.gap);
+        out += centerRows[row];
+        appendSpaces(out, lane.gap);
+        out += telemetryRows[row];
         out += "\033[K\n";
     }
-    appendBlankLine(out);
 
-    const std::string statsLine = statsText(game, now);
-    const int statsPad =
-        std::max(0, (contentWidth - static_cast<int>(statsLine.size())) / 2);
-    indent(out, leftPad + statsPad);
-    out += std::string(COLOR_DIM) + statsLine + COLOR_RESET + "\033[K\n";
+    for (int i = 0; i < SECTION_GAP_ROWS; ++i) appendBlankLine(out);
+    appendSpaces(out, lane.laneLeft);
+    out += buildProgressRow(game, tokens, activeIndex, now, lane);
+    out += "\033[K\n";
 
-    if (game.timed()) {
-        const int barWidth = progressBarWidth(contentWidth);
-        const int barPad = std::max(0, (contentWidth - barWidth) / 2);
-        indent(out, leftPad + barPad);
-        out += progressBar(game, now, barWidth) + "\033[K\n";
-    }
-
-    // Anchor a quiet key hint on the last row when content fits above it.
-    // Never write a newline on the final terminal row or the alt screen scrolls.
+    // Hint anchors to the last row; never emit a newline on the final terminal
+    // row or the alternate screen scrolls and breaks the vertical layout.
+    const int drawnRows = TOP_BRAND_ROWS + topPad + contentRows;
     const int hintRow = size.rows - BOTTOM_HINT_ROWS;
-    const int drawnRows = TOP_BRAND_ROWS + topPad + blockRows;
     for (int row = drawnRows; row < hintRow; ++row) appendBlankLine(out);
     if (drawnRows <= hintRow) {
-        constexpr std::string_view HINT = "esc quit   backspace fix";
-        const int hintPad =
-            std::max(0, (contentWidth - static_cast<int>(HINT.size())) / 2);
-        indent(out, leftPad + hintPad);
-        out += std::string(COLOR_DIM) + std::string(HINT) + COLOR_RESET +
-               "\033[K";
+        int hintWidth = 0;
+        const std::string hint = buildHint(lane.laneWidth, hintWidth);
+        if (!hint.empty()) {
+            appendSpaces(out,
+                         lane.laneLeft +
+                             std::max(0, (lane.laneWidth - hintWidth) / 2));
+            out += hint;
+        }
+        out += "\033[K";
     }
 }
 
 // Single draw entry point chooses results vs active layout before emitting;
 // callers only track whether state changed via their dirty flag.
 inline void draw(const GameState& game, const TerminalSize& size,
-                 GameState::TimePoint now) {
+                 GameState::TimePoint now, const RenderOptions& options = {}) {
     std::string out;
     beginFrame(out);
-    // Finished takes priority even if a resize arrives while results show.
     if (game.finished()) {
         drawResults(out, game, size, now);
     } else {
-        drawActive(out, game, size, now);
+        drawActive(out, game, size, now, options);
     }
     endFrame(out);
 }

@@ -65,6 +65,13 @@ int main(int argc, char** argv) {
     config.seed = parsed.args.hasSeed ? parsed.args.seed : randomSeed();
     GameState game(config);
 
+    // Presentation state only; toggling halo or showing option badges never
+    // restarts the test or touches scoring.
+    render::RenderOptions renderOptions;
+    renderOptions.halo = parsed.args.halo;
+    renderOptions.punctuation = parsed.args.punctuation;
+    renderOptions.numbers = parsed.args.numbers;
+
     // Declaration order matters: Screen leaves the alternate buffer before
     // RawMode restores termios when main exits or returns early.
     RawMode raw;
@@ -99,7 +106,12 @@ int main(int argc, char** argv) {
             if (event->kind == KeyKind::Escape || event->kind == KeyKind::CtrlC) {
                 break;
             }
-            if (game.finished()) {
+            // Backtick is never part of generated text, so it works as the
+            // terminal equivalent of the web halo toolbar toggle.
+            if (event->kind == KeyKind::Char && event->text == "`") {
+                renderOptions.halo = !renderOptions.halo;
+                dirty = true;
+            } else if (game.finished()) {
                 // Results screen ignores typing keys; only retry resets state.
                 if (isRestartKey(*event)) {
                     game.restart();
@@ -121,7 +133,7 @@ int main(int argc, char** argv) {
         // Redraw is batched behind dirty so idle poll timeouts do not waste
         // frames, while timed runs keep refreshing once per poll tick.
         if (dirty) {
-            render::draw(game, size, now);
+            render::draw(game, size, now, renderOptions);
             dirty = false;
         }
     }
