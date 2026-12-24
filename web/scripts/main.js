@@ -1,31 +1,26 @@
 import { GameState } from "./state/game-state.js";
-import {
-  formatLiveTime,
-  formatPercent,
-  formatWpm,
-} from "./ui/format/format.js";
+import { FocusView } from "./ui/focus-view/focus-view.js";
 import { createResultsView } from "./ui/results/results.js";
+import { createTelemetry } from "./ui/telemetry/telemetry.js";
 import { createToolbar } from "./ui/toolbar/toolbar.js";
-import { WordsView } from "./ui/words-view/words-view.js";
-
-const MODE_WORDS = "words";
-const MODE_TIME = "time";
 
 const elements = {
-  app: document.getElementById("app"),
   modeGroup: document.getElementById("mode-group"),
   valueGroup: document.getElementById("value-group"),
   optionGroup: document.getElementById("option-group"),
   testSection: document.getElementById("test-section"),
   resultsSection: document.getElementById("results-section"),
-  testLabel: document.getElementById("test-label"),
-  wordsViewport: document.getElementById("words-viewport"),
-  words: document.getElementById("words"),
+  activeWord: document.getElementById("active-word"),
+  activeLetters: document.getElementById("active-letters"),
+  ghost: document.getElementById("ghost"),
+  ghostWord: document.getElementById("ghost-word"),
   caret: document.getElementById("caret"),
+  pips: document.getElementById("pips"),
   statWpm: document.getElementById("stat-wpm"),
   statAccuracy: document.getElementById("stat-acc"),
   statTimeLabel: document.getElementById("stat-time-label"),
   statTime: document.getElementById("stat-time"),
+  wpmMeter: document.getElementById("wpm-meter"),
   progress: document.getElementById("progress"),
   progressFill: document.getElementById("progress-fill"),
   resultWpm: document.getElementById("result-wpm"),
@@ -35,10 +30,23 @@ const elements = {
   nextButton: document.getElementById("next-btn"),
 };
 
-const wordsView = new WordsView({
-  viewport: elements.wordsViewport,
-  words: elements.words,
+const focusView = new FocusView({
+  activeWord: elements.activeWord,
+  activeLetters: elements.activeLetters,
+  ghost: elements.ghost,
+  ghostWord: elements.ghostWord,
   caret: elements.caret,
+  pips: elements.pips,
+});
+
+const telemetry = createTelemetry({
+  wpmEl: elements.statWpm,
+  accuracyEl: elements.statAccuracy,
+  timeEl: elements.statTime,
+  timeLabelEl: elements.statTimeLabel,
+  meterEl: elements.wpmMeter,
+  progressEl: elements.progress,
+  progressFillEl: elements.progressFill,
 });
 
 const resultsView = createResultsView({
@@ -53,30 +61,17 @@ let game = null;
 let config = null;
 let animationFrame = 0;
 
-const testLabelFor = (currentConfig) => {
-  if (currentConfig.mode === MODE_TIME) {
-    return `${currentConfig.durationSeconds}s timed`;
-  }
-  const suffix = currentConfig.wordCount === 1 ? " word" : " words";
-  return `${currentConfig.wordCount}${suffix}`;
-};
+// Halo only changes how the stage looks. Separating it from the gameplay
+// settings lets the toolbar update presentation without restarting the run.
+const gameplayChanged = (previous, next) =>
+  previous.mode !== next.mode ||
+  previous.wordCount !== next.wordCount ||
+  previous.durationSeconds !== next.durationSeconds ||
+  previous.punctuation !== next.punctuation ||
+  previous.numbers !== next.numbers;
 
-// Updates the live stats row and timed progress bar. Accuracy is shown as
-// 100% before the first key even though the stats helper guards zero keys as 0.
-const updateLiveStats = (now) => {
-  const accuracy = game.keys === 0 ? 100 : game.accuracy();
-  elements.statWpm.textContent = formatWpm(game.wpm(now));
-  elements.statAccuracy.textContent = formatPercent(accuracy);
-  const timeValue =
-    game.mode === MODE_TIME ? game.remainingSeconds(now) : game.elapsedSeconds(now);
-  elements.statTime.textContent = formatLiveTime(timeValue);
-
-  if (game.mode === MODE_TIME) {
-    const total = game.durationSeconds || 1;
-    const progress = Math.min(1, Math.max(0, game.elapsedSeconds(now) / total));
-    elements.progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
-    elements.progress.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
-  }
+const applyHalo = (currentConfig) => {
+  document.body.classList.toggle("has-halo", Boolean(currentConfig.glow));
 };
 
 // Stops the frame loop and swaps the test area for the results card. Test
@@ -101,7 +96,7 @@ const tick = (now) => {
     finishTest(now);
     return;
   }
-  updateLiveStats(now);
+  telemetry.update(game, now);
   if (game.started && !game.finished) {
     animationFrame = requestAnimationFrame(tick);
   }
@@ -131,15 +126,11 @@ const startTest = (nextConfig) => {
 
   resultsView.hide();
   elements.testSection.hidden = false;
-  elements.testLabel.textContent = testLabelFor(config);
-  elements.statTimeLabel.textContent = config.mode === MODE_TIME ? "left" : "time";
-  elements.progress.hidden = config.mode !== MODE_TIME;
-  elements.progressFill.style.width = "0%";
-  elements.progress.setAttribute("aria-valuenow", "0");
-
-  wordsView.setText(game.text);
-  wordsView.update(game.typed);
-  updateLiveStats(performance.now());
+  elements.testSection.dataset.mode = config.mode;
+  applyHalo(config);
+  focusView.reset();
+  focusView.update(game.text, game.typed, game.mode);
+  telemetry.update(game, performance.now());
 };
 
 // Keyboard handling lives at the window level because there is no visible
@@ -167,8 +158,8 @@ const handleKeydown = (event) => {
     event.preventDefault();
     if (game.finished) return;
     game.backspace();
-    wordsView.update(game.typed);
-    updateLiveStats(performance.now());
+    focusView.update(game.text, game.typed, game.mode);
+    telemetry.update(game, performance.now());
     return;
   }
 
@@ -178,11 +169,8 @@ const handleKeydown = (event) => {
 
   const now = performance.now();
   game.typeChar(event.key, now);
-  // Timed mode extends text by creating a new string; setText skips the
-  // rebuild when the text reference content is unchanged on normal keys.
-  wordsView.setText(game.text);
-  wordsView.update(game.typed);
-  updateLiveStats(now);
+  focusView.update(game.text, game.typed, game.mode);
+  telemetry.update(game, now);
 
   if (game.finished) {
     finishTest(now);
@@ -195,7 +183,16 @@ const toolbar = createToolbar({
   modeGroup: elements.modeGroup,
   valueGroup: elements.valueGroup,
   optionGroup: elements.optionGroup,
-  onChange: (nextConfig) => startTest(nextConfig),
+  onChange: (nextConfig) => {
+    // Only presentation changed (halo): keep the current test, typed progress,
+    // and timer untouched instead of generating a new text and losing focus.
+    if (config && !gameplayChanged(config, nextConfig)) {
+      config = { ...nextConfig };
+      applyHalo(config);
+      return;
+    }
+    startTest(nextConfig);
+  },
 });
 
 elements.nextButton.addEventListener("click", () => {
@@ -205,7 +202,7 @@ elements.nextButton.addEventListener("click", () => {
 
 window.addEventListener("keydown", handleKeydown);
 window.addEventListener("resize", () => {
-  if (game && !game.finished) wordsView.relayout();
+  if (game && !game.finished) focusView.relayout();
 });
 
 startTest(toolbar.getConfig());

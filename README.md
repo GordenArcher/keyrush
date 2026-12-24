@@ -55,7 +55,7 @@ make web-serve
 # open http://localhost:8080
 ```
 
-It includes words and timed modes, word-count and duration pickers, punctuation and numbers toggles, live WPM/accuracy/timer, a centered 3-line typing viewport, and a results card. Press `Tab` to restart, `Backspace` to fix a mistake, and `Enter` on results for a new test.
+It uses a Spotlight Lane layout: one large active word in the centre, the next word as a ghost preview on the left, a live telemetry rail with WPM/accuracy/time on the right, and word pips or a timed countdown lane below. Includes words and timed modes, count and duration pickers, punctuation and numbers toggles, an amber halo toggle, and a results card. Press `Tab` to restart, `Backspace` to fix a mistake, and `Enter` on results for a new test.
 
 ## Tests
 

@@ -8,6 +8,7 @@ const DEFAULT_CONFIG = Object.freeze({
   durationSeconds: 30,
   punctuation: false,
   numbers: false,
+  glow: true,
 });
 
 // Drives the settings toolbar and reports complete config snapshots on change.

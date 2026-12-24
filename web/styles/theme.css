@@ -1,22 +1,22 @@
 :root {
-  --bg: #323437;
-  --bg-deep: #2c2e31;
-  --surface: rgba(0, 0, 0, 0.18);
-  --surface-hover: rgba(255, 255, 255, 0.05);
-  --text: #d1d0c5;
-  --text-mid: #8b8d91;
-  --text-dim: #646669;
-  --accent: #e2b714;
-  --accent-soft: rgba(226, 183, 20, 0.12);
-  --error: #ca4754;
+  --bg: #12141a;
+  --bg-deep: #0b0d12;
+  --bg-soft: #181b23;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --line: rgba(236, 233, 223, 0.08);
+  --text: #ece9df;
+  --text-mid: #9b9da3;
+  --text-dim: #5b5f6a;
+  --accent: #f5c451;
+  --accent-strong: #ffd56a;
+  --accent-soft: rgba(245, 196, 81, 0.12);
+  --error: #ff5c72;
   --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, "SFMono-Regular",
     Menlo, Monaco, Consolas, monospace;
   --font-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
-  --content-width: 1180px;
-  --text-size: clamp(1.7rem, 3.1vw, 2.65rem);
-  --line-height: calc(var(--text-size) * 1.55);
-  --word-gap: 0.5em;
+  --content-width: 1240px;
   --radius-sm: 8px;
   --radius-md: 14px;
   --transition-fast: 120ms ease;
@@ -33,15 +33,55 @@ body {
 }
 
 body {
+  position: relative;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 50% -20%, #3c3f43 0%, var(--bg) 46%, var(--bg-deep) 100%);
+  background: linear-gradient(180deg, #191d26 0%, var(--bg) 42%, var(--bg-deep) 100%);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+/* Halo is a user preference: the warm ambient ring lives on its own fixed
+   layer so opacity and scale can animate smoothly when the setting toggles.
+   Gradients cannot transition directly on the body background. */
+.ambient-halo {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(245, 196, 81, 0.06),
+    transparent 44%
+  );
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 420ms ease,
+    transform 520ms cubic-bezier(0.16, 0.84, 0.3, 1);
+}
+
+body.has-halo .ambient-halo {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Faint dotted lane grid behind the stage gives depth without adding visual
+   noise; the mask fades it out toward the edges. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(236, 233, 223, 0.11) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(circle at 50% 44%, black 0%, transparent 68%);
+  mask-image: radial-gradient(circle at 50% 44%, black 0%, transparent 68%);
+  opacity: 0.35;
 }
 
 button {
@@ -69,7 +109,7 @@ kbd {
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
   color: var(--text-mid);
   font-family: var(--font-mono);
   font-size: 0.72rem;

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./styles/test.css">
 </head>
 <body>
+  <div class="ambient-halo" aria-hidden="true"></div>
   <div class="app" id="app">
     <header class="topbar">
       <a class="brand" href="./" aria-label="keyrush home">
@@ -24,6 +25,7 @@
         <div class="chip-group" id="option-group">
           <button type="button" class="chip" data-option="punctuation">@ punctuation</button>
           <button type="button" class="chip" data-option="numbers"># numbers</button>
+          <button type="button" class="chip" data-option="glow" title="Toggle amber halo">◉ halo</button>
         </div>
         <div class="chip-group" id="mode-group">
           <button type="button" class="chip" data-mode="time">time</button>
@@ -35,33 +37,46 @@
 
     <main class="stage">
       <section class="test" id="test-section" aria-label="Typing test">
-        <div class="test-meta">
-          <span id="test-label">25 words</span>
+        <div class="lane">
+          <aside class="ghost" id="ghost" aria-hidden="true">
+            <span class="ghost-label">next <span class="ghost-arrow">→</span></span>
+            <span class="ghost-word" id="ghost-word"></span>
+          </aside>
+
+          <div class="active-stage" id="active-stage">
+            <div class="active-word" id="active-word">
+              <span class="active-letters" id="active-letters"></span>
+              <div class="caret" id="caret"></div>
+            </div>
+          </div>
+
+          <aside class="telemetry" id="telemetry" aria-label="Live stats">
+            <div class="metric metric-primary">
+              <span class="metric-label">wpm</span>
+              <strong class="metric-value" id="stat-wpm">0</strong>
+              <div class="meter" aria-hidden="true">
+                <div class="meter-fill" id="wpm-meter"></div>
+              </div>
+            </div>
+            <div class="metric-pair">
+              <div class="metric">
+                <span class="metric-label">acc</span>
+                <strong class="metric-value" id="stat-acc">100%</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label" id="stat-time-label">time</span>
+                <strong class="metric-value" id="stat-time">0.0s</strong>
+              </div>
+            </div>
+          </aside>
         </div>
 
-        <div class="words-viewport" id="words-viewport">
-          <div class="words" id="words"></div>
-          <div class="caret" id="caret" aria-hidden="true"></div>
-        </div>
-
-        <div class="live-stats" id="live-stats">
-          <div class="stat">
-            <span class="stat-label">wpm</span>
-            <strong class="stat-value" id="stat-wpm">0</strong>
+        <div class="lane-progress">
+          <div class="pips" id="pips" aria-hidden="true"></div>
+          <div class="progress" id="progress" role="progressbar" aria-label="Timed test progress"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <div class="progress-fill" id="progress-fill"></div>
           </div>
-          <div class="stat">
-            <span class="stat-label">acc</span>
-            <strong class="stat-value" id="stat-acc">100%</strong>
-          </div>
-          <div class="stat">
-            <span class="stat-label" id="stat-time-label">time</span>
-            <strong class="stat-value" id="stat-time">0.0s</strong>
-          </div>
-        </div>
-
-        <div class="progress" id="progress" role="progressbar" aria-label="Timed test progress"
-             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-          <div class="progress-fill" id="progress-fill"></div>
         </div>
       </section>
 

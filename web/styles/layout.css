@@ -1,4 +1,6 @@
 .app {
+  position: relative;
+  z-index: 2;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -12,6 +14,7 @@
   padding: 26px 8px 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
 }
@@ -22,25 +25,23 @@
   gap: 10px;
   color: var(--text);
   text-decoration: none;
-  font-size: 1.12rem;
+  font-size: 1.08rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 29px;
+  height: 29px;
   color: var(--accent);
   flex: 0 0 auto;
 }
 
 .toolbar {
-  flex: 1;
-  min-width: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
   flex-wrap: wrap;
 }
 
@@ -48,18 +49,22 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid rgba(255, 255, 255, 0.025);
+}
+
+/* Thin dividers separate control families instead of putting every chip in a
+   pill, keeping the header quieter than a typical web app toolbar. */
+.chip-group + .chip-group {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
 }
 
 .chip {
-  padding: 6px 12px;
-  border-radius: 7px;
+  position: relative;
+  padding: 5px 8px;
+  border-radius: 6px;
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -75,7 +80,18 @@
 
 .chip.active {
   color: var(--accent);
-  background: var(--accent-soft);
+}
+
+.chip.active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 9px rgba(245, 196, 81, 0.45);
 }
 
 .stage {
@@ -99,7 +115,7 @@
   align-items: center;
   gap: 22px;
   color: var(--text-dim);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
 }
 
 .hint {
@@ -120,7 +136,12 @@
   }
 
   .toolbar {
-    flex-basis: 100%;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .chip-group + .chip-group {
+    padding-left: 12px;
   }
 
   .stage {
