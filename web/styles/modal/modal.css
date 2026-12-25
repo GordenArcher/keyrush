@@ -72,6 +72,104 @@
   gap: 12px;
 }
 
+.recent-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recent-code-label {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.recent-code-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 152px;
+  overflow: auto;
+}
+
+.recent-code-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.recent-code-load {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(74px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.recent-code-load:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.recent-code-name {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-code-preview {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-code-progress {
+  color: var(--text-mid);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recent-code-remove {
+  width: 32px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 1.05rem;
+  line-height: 1;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.recent-code-remove:hover {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 .modal-textarea {
   width: 100%;
   min-height: 160px;

@@ -31,6 +31,7 @@ import {
   createCodeProgressStore,
   hashText,
 } from "../scripts/state/code-progress.js";
+import { createCodeLibrary } from "../scripts/state/code-library.js";
 import { buildTokens } from "../scripts/ui/focus-view/lane-model.js";
 import {
   DEFAULT_THEME,
@@ -218,6 +219,47 @@ test("theme catalog exposes ten unique themes", () => {
   assert.equal(isThemeId("unknown"), false);
   assert.equal(themeName("midnight"), "Midnight");
   assert.equal(themeName("unknown"), "Ember");
+});
+
+test("code library keeps recent sources deduped and bounded", () => {
+  const map = new Map();
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, value),
+  };
+  const library = createCodeLibrary(storage);
+  assert.deepEqual(library.list(), []);
+  assert.equal(library.add("", "x"), false);
+  assert.equal(library.add("a.js", "one"), true);
+  assert.equal(library.add("b.js", "two"), true);
+  assert.equal(library.add("a.js", "one"), true);
+  assert.deepEqual(
+    library.list().map((entry) => entry.name),
+    ["a.js", "b.js"],
+  );
+  library.remove("b.js", "two");
+  assert.deepEqual(
+    library.list().map((entry) => entry.name),
+    ["a.js"],
+  );
+  for (let i = 0; i < 12; i += 1) {
+    library.add(`file${i}.js`, `source ${i}`);
+  }
+  assert.equal(library.list().length, 8);
+  assert.equal(library.list()[0].name, "file11.js");
+
+  const broken = {
+    getItem: () => {
+      throw new Error("storage disabled");
+    },
+    setItem: () => {
+      throw new Error("storage disabled");
+    },
+  };
+  const fallback = createCodeLibrary(broken);
+  assert.deepEqual(fallback.list(), []);
+  assert.equal(fallback.add("a.js", "one"), false);
+  assert.deepEqual(createCodeLibrary(null).list(), []);
 });
 
 test("theme store persists valid choices and falls back safely", () => {

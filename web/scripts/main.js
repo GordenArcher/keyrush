@@ -1,4 +1,5 @@
 import { GameState } from "./state/game-state.js";
+import { createCodeLibrary } from "./state/code-library.js";
 import { createCodeProgressStore } from "./state/code-progress.js";
 import { openCodeModal } from "./ui/code-view/code-modal.js";
 import { CodeView } from "./ui/code-view/code-view.js";
@@ -103,6 +104,7 @@ const readLocalStorage = () => {
   }
 };
 const codeProgress = createCodeProgressStore(readLocalStorage());
+const codeLibrary = createCodeLibrary(readLocalStorage());
 const themeStore = createThemeStore(readLocalStorage());
 let currentTheme = applyTheme(themeStore.load());
 
@@ -367,7 +369,10 @@ toolbar = createToolbar({
   },
   onRequestCode: () => {
     openCodeModal(modal, {
+      codeLibrary,
+      codeProgress,
       onSubmit: ({ text, name }) => {
+        codeLibrary.add(name, text);
         const base = lastToolbarConfig || toolbar.getConfig();
         startTest(
           {

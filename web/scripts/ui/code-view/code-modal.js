@@ -1,15 +1,25 @@
 import { prepareText } from "../../game/text/format.js";
 import { decodeUtf8Bytes } from "../../game/text/rules.js";
 import { bindFileDrop, readFileBytes } from "../modal/file-drop.js";
+import { renderRecentCode } from "./recent-code.js";
 
 const TEXTAREA_ROWS = 12;
+const PASTED_NAME = "pasted-code";
+const PASTED_LABEL = "pasted snippet";
 
 // Opens the code composer modal. Users can paste source, pick a file, or drop
 // one onto the drop zone; validation happens immediately on file load and again
-// on submit so edits in the textarea are still normalized.
-export const openCodeModal = (modal, { onSubmit }) => {
+// on submit so edits in the textarea are still normalized. Recent sources are
+// listed so previously pasted or opened code can be resumed in one click.
+export const openCodeModal = (
+  modal,
+  { onSubmit, codeLibrary, codeProgress },
+) => {
   const body = document.createElement("div");
   body.className = "modal-form";
+
+  const recentEl = document.createElement("div");
+  recentEl.className = "recent-code";
 
   const textarea = document.createElement("textarea");
   textarea.className = "modal-textarea";
@@ -44,9 +54,34 @@ export const openCodeModal = (modal, { onSubmit }) => {
   hintEl.textContent =
     "UTF-8 text under 4000 bytes. Enter types newline + auto-indents; Tab fills indentation.";
 
-  body.append(dropZone, fileInput, textarea, hintEl, errorEl);
+  body.append(recentEl, dropZone, fileInput, textarea, hintEl, errorEl);
 
   let loadedName = "";
+
+  const loadEntry = (entry) => {
+    textarea.value = entry.text;
+    loadedName = entry.name;
+    fileNameEl.textContent =
+      entry.name === PASTED_NAME ? PASTED_LABEL : entry.name;
+    errorEl.textContent = "";
+    textarea.focus();
+  };
+
+  const removeEntry = (entry) => {
+    if (codeLibrary) codeLibrary.remove(entry.name, entry.text);
+    refreshRecent();
+  };
+
+  const refreshRecent = () => {
+    const entries = codeLibrary ? codeLibrary.list() : [];
+    renderRecentCode({
+      container: recentEl,
+      entries,
+      progressStore: codeProgress,
+      onSelect: loadEntry,
+      onRemove: removeEntry,
+    });
+  };
 
   const handleFile = async (file) => {
     errorEl.textContent = "";
@@ -86,9 +121,11 @@ export const openCodeModal = (modal, { onSubmit }) => {
       errorEl.textContent = prepared.error;
       return;
     }
-    onSubmit({ text: prepared.text, name: loadedName || "pasted-code" });
+    onSubmit({ text: prepared.text, name: loadedName || PASTED_NAME });
     modal.close();
   };
+
+  refreshRecent();
 
   modal.open({
     title: "Code test",
