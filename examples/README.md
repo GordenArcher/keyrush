@@ -24,7 +24,7 @@ What happens:
 
 What to do:
 
-- Type the highlighted word. Correct letters turn cream, a wrong key keeps the
+- Type the highlighted word. Correct letters turn green, a wrong key keeps the
   expected letter visible in coral, and the next target letter is amber.
 - Press `Space` after the last letter of a word to advance to the next one.
 - `Backspace` fixes the last key, but the mistake still counts against accuracy.

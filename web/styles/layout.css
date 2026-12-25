@@ -82,6 +82,16 @@
   color: var(--accent);
 }
 
+.chip:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.chip:disabled:hover {
+  background: none;
+  color: var(--text-dim);
+}
+
 .chip.active::after {
   content: "";
   position: absolute;

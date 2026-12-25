@@ -14,6 +14,8 @@ constexpr const char* COLOR_ACCENT_BOLD = "\033[1;38;2;245;196;81m";
 constexpr const char* COLOR_CURSOR = "\033[1;4;38;2;245;196;81m";
 constexpr const char* COLOR_TEXT = "\033[38;2;236;233;223m";
 constexpr const char* COLOR_TEXT_BOLD = "\033[1;38;2;236;233;223m";
+constexpr const char* COLOR_SUCCESS = "\033[38;2;109;213;140m";
+constexpr const char* COLOR_SUCCESS_BOLD = "\033[1;38;2;109;213;140m";
 constexpr const char* COLOR_ERROR_BOLD = "\033[1;38;2;255;92;114m";
 constexpr const char* COLOR_DONE_PIP = "\033[38;2;140;116;48m";
 

@@ -37,10 +37,17 @@ export const randomSeed = () => {
 export class WordGenerator {
   // Explicit seed keeps word ordering testable. Options default off so plain
   // mode does not roll extra numbers and keeps the same stream across toggles.
-  constructor({ seed = randomSeed(), punctuation = false, numbers = false } = {}) {
+  // Custom words replace the compiled bank when provided.
+  constructor({
+    seed = randomSeed(),
+    punctuation = false,
+    numbers = false,
+    customWords = [],
+  } = {}) {
     this.random = createRng(seed);
     this.punctuation = punctuation;
     this.numbers = numbers;
+    this.words = customWords.length > 0 ? customWords : WORDS;
     // Starts true so punctuation mode opens with a capital letter like prose.
     this.capitalizeNext = true;
   }
@@ -52,7 +59,7 @@ export class WordGenerator {
   }
 
   nextWord() {
-    return WORDS[this.nextInt(WORDS.length)];
+    return this.words[this.nextInt(this.words.length)];
   }
 
   // Generates one typed chunk for harder modes. Plain mode returns the raw

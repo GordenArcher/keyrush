@@ -66,7 +66,9 @@ inline std::string buildCodeLineRow(const std::vector<std::string>& chars,
             const bool haveTyped = index < typed.size();
             const bool ok = haveTyped && typed[index] == chars[index];
             if (ok) {
-                out += activeLine ? COLOR_TEXT_BOLD : COLOR_TEXT;
+                // Correct code characters share the same green success state
+                // as the word lane, with bold kept for the active line.
+                out += activeLine ? COLOR_SUCCESS_BOLD : COLOR_SUCCESS;
             } else {
                 // Keep the expected symbol on screen in coral so code targets
                 // like braces and operators stay visible while fixing them.

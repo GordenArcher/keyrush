@@ -1,11 +1,13 @@
 import { buildTokens, findActiveTokenIndex } from "./lane-model.js";
 
 const MODE_WORDS = "words";
+const MODE_CUSTOM = "custom";
 const COMPACT_PIPS_THRESHOLD = 40;
+const NEWLINE_MARKER = "\u21b5";
 
 // Renders the Spotlight Lane: one large active word, the next word as a left
-// ghost preview, progress pips for word runs, and the moving caret. Keeping
-// DOM measurement here lets the game loop stay purely state-driven.
+// ghost preview, progress pips for word/custom runs, and the moving caret.
+// Keeping DOM measurement here lets the game loop stay purely state-driven.
 export class FocusView {
   constructor({ activeWord, activeLetters, ghost, ghostWord, caret, pips }) {
     this.activeWordEl = activeWord;
@@ -16,11 +18,14 @@ export class FocusView {
     this.pipsEl = pips;
     this.text = "";
     this.mode = MODE_WORDS;
+    this.chars = [];
     this.tokens = [];
     this.typed = [];
     this.activeIndex = null;
     this.activeToken = null;
+    this.activeChars = [];
     this.letterEls = [];
+    this.newlineMarkerEl = null;
     this.pipEls = [];
   }
 
@@ -30,11 +35,14 @@ export class FocusView {
   reset() {
     this.text = "";
     this.mode = MODE_WORDS;
+    this.chars = [];
     this.tokens = [];
     this.typed = [];
     this.activeIndex = null;
     this.activeToken = null;
+    this.activeChars = [];
     this.letterEls = [];
+    this.newlineMarkerEl = null;
     this.activeLettersEl.replaceChildren();
     this.activeWordEl.classList.remove("enter-forward", "enter-backward");
     this.ghostWordEl.textContent = "";
@@ -51,6 +59,7 @@ export class FocusView {
     const textChanged = text !== this.text;
     if (textChanged) {
       this.text = text;
+      this.chars = Array.from(text);
       this.tokens = buildTokens(text);
     }
 
@@ -69,7 +78,8 @@ export class FocusView {
     this.activeToken = nextToken;
 
     if (tokenChanged) {
-      // Moving forward means space advanced past a word; backspace moves back.
+      // Moving forward means the separator advanced past a word; backspace
+      // moves focus back to the previous token.
       const direction =
         previousIndex !== null && nextIndex < previousIndex ? "backward" : "forward";
       this.renderActiveWord(nextToken, direction);
@@ -80,7 +90,7 @@ export class FocusView {
       // while the ghost preview and pip count need to catch up.
       this.renderGhost();
       this.renderPips();
-    } else if (mode === MODE_WORDS) {
+    } else if (mode === MODE_WORDS || mode === MODE_CUSTOM) {
       this.updatePips();
     } else {
       this.clearPips();
@@ -93,18 +103,30 @@ export class FocusView {
   renderActiveWord(token, direction) {
     this.activeLettersEl.replaceChildren();
     this.letterEls = [];
+    this.activeChars = [];
+    this.newlineMarkerEl = null;
     this.activeWordEl.classList.remove("enter-forward", "enter-backward");
     if (!token) {
       this.caretEl.classList.remove("visible");
       return;
     }
 
-    for (const char of token.text) {
+    this.activeChars = Array.from(token.text);
+    for (const char of this.activeChars) {
       const letterEl = document.createElement("span");
       letterEl.className = "letter";
       letterEl.textContent = char;
       this.activeLettersEl.appendChild(letterEl);
       this.letterEls.push(letterEl);
+    }
+    // Custom poems/sentences can put a newline right after this word; show a
+    // visible Enter marker so the player knows the separator is ↵ not space.
+    if (token.end < this.chars.length && this.chars[token.end] === "\n") {
+      const marker = document.createElement("span");
+      marker.className = "letter newline-marker";
+      marker.textContent = NEWLINE_MARKER;
+      this.activeLettersEl.appendChild(marker);
+      this.newlineMarkerEl = marker;
     }
 
     // Forcing reflow restarts the same CSS animation class on repeated words
@@ -124,10 +146,10 @@ export class FocusView {
   }
 
   // Rebuilds the pip ribbon only when the token count changes (new test or
-  // mode switch) and otherwise just updates done/active classes. Timed runs
-  // replace pips with the countdown progress bar.
+  // mode switch) and otherwise just updates done/active classes. Timed/code
+  // runs use the bottom progress bar instead of pips.
   renderPips() {
-    if (this.mode !== MODE_WORDS) {
+    if (this.mode !== MODE_WORDS && this.mode !== MODE_CUSTOM) {
       this.clearPips();
       return;
     }
@@ -165,11 +187,11 @@ export class FocusView {
   updateLetters(cursor) {
     const token = this.activeToken;
     if (!token) return;
-    for (let i = 0; i < token.text.length; i += 1) {
+    for (let i = 0; i < this.letterEls.length; i += 1) {
       const letterEl = this.letterEls[i];
       if (!letterEl) continue;
       const globalIndex = token.start + i;
-      const expected = token.text[i];
+      const expected = this.activeChars[i];
       if (globalIndex < cursor) {
         const ok = this.typed[globalIndex] === expected;
         // Keep the expected glyph visible and color it coral on a mistake;
@@ -188,7 +210,17 @@ export class FocusView {
   // with the word-enter animation instead of needing per-frame repositioning.
   updateCaret(cursor) {
     const token = this.activeToken;
+    const waitingOnNewline =
+      cursor < this.chars.length && this.chars[cursor] === "\n";
+    if (this.newlineMarkerEl) {
+      this.newlineMarkerEl.classList.toggle("current", waitingOnNewline);
+    }
     if (!token || this.letterEls.length === 0) {
+      this.caretEl.classList.remove("visible");
+      return;
+    }
+    if (waitingOnNewline && this.newlineMarkerEl) {
+      // The newline marker itself is the caret target in that state.
       this.caretEl.classList.remove("visible");
       return;
     }

@@ -45,8 +45,9 @@ inline std::vector<std::string> buildActiveRows(
                 globalIndex < typed.size() && typed[globalIndex] == expected;
             // Keep the expected glyph visible and color it coral on a mistake;
             // replacing it with the typed glyph would hide which symbol the
-            // player still needs to correct.
-            fg = ok ? COLOR_TEXT_BOLD : COLOR_ERROR_BOLD;
+            // player still needs to correct. Correct keys turn green so the
+            // completed prefix reads as progress at a glance.
+            fg = ok ? COLOR_SUCCESS_BOLD : COLOR_ERROR_BOLD;
         } else if (globalIndex == cursor) {
             fg = COLOR_CURSOR;
         }

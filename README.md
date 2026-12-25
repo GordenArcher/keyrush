@@ -41,7 +41,7 @@ Terminal/CLI walkthrough with exact commands and sample inputs: [examples/](exam
 
 - The test runs in the terminal's alternate screen so your shell comes back clean.
 - Spotlight Lane layout: one bold active word in the centre with spaced letters, the next word as a dim ghost preview on the left, and a telemetry rail on the right with live WPM, accuracy, and time.
-- Typed letters turn cream, mistakes turn coral immediately, and the next target letter is highlighted amber. Backspace restores the expected glyph.
+- Correctly typed letters turn green, mistakes turn coral immediately, and the next target letter is highlighted amber. Backspace restores the expected glyph.
 - Word mode shows word progress pips below the lane (compact bar for long runs); timed mode swaps them for a smoothly animated countdown bar and turns the timer coral in the last 5 seconds.
 - In punctuation mode words get marks and sentences start capitalised.
 - In numbers mode some words are replaced with random numbers from 1 to 999.
@@ -91,7 +91,13 @@ make web-serve
 # open http://localhost:8080
 ```
 
-The web UI mirrors the terminal's Spotlight Lane layout in a richer browser presentation: large active word, left ghost preview, right telemetry rail, progress pips or countdown lane, ink/ember palette, toolbar controls, and an animated halo toggle. Press `Tab` to restart, `Backspace` to fix a mistake, and `Enter` on results for a new test.
+The web UI mirrors the terminal's Spotlight Lane layout in a richer browser presentation: large active word, left ghost preview, right telemetry rail, progress pips or progress bar, ink/ember palette, toolbar controls, and an animated halo toggle (presentation only, it never restarts a test).
+
+- **Words and time modes:** pick 10/25/50/100 words or 15/30/60 seconds, with punctuation and numbers options. Press `Tab` to restart while typing, `Backspace` to fix a mistake, and `R`, `Tab`, `Enter`, or **next test** on results.
+- **Custom text:** the **text** button opens a composer for exact prose, sentences, or poems. Spaces/tabs collapse, line ends trim, and internal blank lines survive. UTF-8, untimed, max 4000 bytes after formatting. `Enter` types a newline (shown as `↵`), and `Tab` fills leading indentation when at an indentation start.
+- **Code mode:** the **code** button opens a composer with paste, file picker, and drag/drop. Source keeps physical lines with no soft wrapping, shows a line-number gutter, `·` spaces, `↵` newlines, vertical viewport scrolling, and horizontal scrolling on long active lines. `Enter` types a newline and auto-fills the next line's indentation; `Tab` fills remaining indentation. Files must be valid UTF-8 text under 4000 bytes after formatting. Progress saves in `localStorage` by file name and content hash, resumes on reopening, and clears on finish, retry, or content change.
+- **Custom word banks:** **✎ words** accepts inline text or a file split on spaces, tabs, commas, or newlines. UTF-8, max 20 KB; works with word/time tests, punctuation, numbers, and seeds. Use **clear bank** to return to the built-in list.
+- **Seeds:** open `/?seed=42` to make generated word/time tests reproducible from that seed. The same seed and settings produce the same initial sequence.
 
 ## Tests
 
@@ -100,7 +106,7 @@ make test       # C++ unit tests
 make web-test   # web game logic tests (requires Node)
 ```
 
-C++ tests cover argument parsing, code source loading and normalization, code mode typing/indent assist, custom text formatting and typing, custom word banks, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, code line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, and game state logic.
+C++ tests cover argument parsing, code source loading and normalization, code mode typing/indent assist, custom text formatting and typing, custom word banks, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, code line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, game state logic, text and word-bank formatting, UTF-8 validation, code line/window math, saved code progress, and custom word generation.
 
 ## License
 
