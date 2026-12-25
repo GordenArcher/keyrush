@@ -19,7 +19,6 @@
   padding: 0;
 }
 
-.test[data-mode="code"] .active-stage::before,
 .test[data-mode="code"] .caret {
   display: none;
 }
@@ -52,7 +51,7 @@
 }
 
 .code-line.active {
-  background: rgba(245, 196, 81, 0.035);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 
 .line-no {

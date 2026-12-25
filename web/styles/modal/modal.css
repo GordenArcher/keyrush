@@ -20,7 +20,7 @@
   padding: 22px;
   border-radius: 18px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, #171b24, #0d1016);
+  background: linear-gradient(180deg, var(--bg-soft), var(--bg-deep));
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
   animation: modal-in 180ms ease both;
 }
@@ -79,7 +79,7 @@
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #0a0c11;
+  background: var(--bg-deep);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.88rem;
@@ -88,8 +88,8 @@
 }
 
 .modal-textarea:focus {
-  border-color: rgba(245, 196, 81, 0.45);
-  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.08);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .drop-zone {
@@ -99,8 +99,8 @@
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px dashed rgba(236, 233, 223, 0.16);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed color-mix(in srgb, var(--text) 16%, transparent);
+  background: color-mix(in srgb, var(--text) 2%, transparent);
   color: var(--text-dim);
   font-size: 0.82rem;
   transition:
@@ -110,7 +110,7 @@
 
 .drop-zone.dragging {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--text);
 }
 
@@ -136,7 +136,7 @@
 .modal-btn.primary {
   border-color: transparent;
   background: var(--accent);
-  color: #17130a;
+  color: var(--on-accent);
 }
 
 .modal-btn.primary:hover {

@@ -1,0 +1,184 @@
+/* Theme palettes live on any [data-theme] element so the picker cards can
+   preview their own colors while the document root applies the active one.
+   Alpha variants stay derived in component CSS with color-mix so each theme
+   only owns solid colors and overlay bases. */
+:root,
+[data-theme="ember"] {
+  --bg-top: #191d26;
+  --bg: #12141a;
+  --bg-deep: #0b0d12;
+  --bg-soft: #181b23;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --line: rgba(236, 233, 223, 0.08);
+  --text: #ece9df;
+  --text-mid: #9b9da3;
+  --text-dim: #5b5f6a;
+  --accent: #f5c451;
+  --accent-strong: #ffd56a;
+  --error: #ff5c72;
+  --success: #6dd58c;
+  --on-accent: #17130a;
+}
+
+[data-theme="midnight"] {
+  --bg-top: #111a2c;
+  --bg: #0c1220;
+  --bg-deep: #070b14;
+  --bg-soft: #111a2b;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(214, 228, 255, 0.09);
+  --text: #e7ecf7;
+  --text-mid: #9aa8c4;
+  --text-dim: #5d6b85;
+  --accent: #6fb5ff;
+  --accent-strong: #9bccff;
+  --error: #ff6b81;
+  --success: #67d99a;
+  --on-accent: #06101f;
+}
+
+[data-theme="forest"] {
+  --bg-top: #12201a;
+  --bg: #0d1712;
+  --bg-deep: #07100b;
+  --bg-soft: #122019;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(214, 240, 220, 0.09);
+  --text: #e4eee2;
+  --text-mid: #96ab9b;
+  --text-dim: #5a7061;
+  --accent: #a3d977;
+  --accent-strong: #c4eb9e;
+  --error: #ff7280;
+  --success: #64d68b;
+  --on-accent: #101b0c;
+}
+
+[data-theme="ocean"] {
+  --bg-top: #0f1f27;
+  --bg: #0a161c;
+  --bg-deep: #060f14;
+  --bg-soft: #0f2028;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(190, 236, 240, 0.09);
+  --text: #e2f0f1;
+  --text-mid: #92adb2;
+  --text-dim: #567076;
+  --accent: #4fd1c5;
+  --accent-strong: #82e5dc;
+  --error: #ff6d82;
+  --success: #73dc9b;
+  --on-accent: #061a1b;
+}
+
+[data-theme="violet"] {
+  --bg-top: #1b1730;
+  --bg: #131024;
+  --bg-deep: #0c0918;
+  --bg-soft: #1b1830;
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-hover: rgba(255, 255, 255, 0.065);
+  --line: rgba(225, 216, 255, 0.09);
+  --text: #ede8ff;
+  --text-mid: #a49cc4;
+  --text-dim: #665d87;
+  --accent: #b197ff;
+  --accent-strong: #cebaff;
+  --error: #ff6a88;
+  --success: #72dba0;
+  --on-accent: #150c2e;
+}
+
+[data-theme="rose"] {
+  --bg-top: #28161f;
+  --bg: #1d0f17;
+  --bg-deep: #13090f;
+  --bg-soft: #27151d;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 220, 231, 0.09);
+  --text: #f4e6ec;
+  --text-mid: #b395a3;
+  --text-dim: #795b69;
+  --accent: #ff83ad;
+  --accent-strong: #ffabc8;
+  --error: #ff5f70;
+  --success: #7ed69d;
+  --on-accent: #2d0c19;
+}
+
+[data-theme="copper"] {
+  --bg-top: #271d16;
+  --bg: #1b140f;
+  --bg-deep: #110c08;
+  --bg-soft: #251a13;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 229, 208, 0.09);
+  --text: #f2e8df;
+  --text-mid: #b29d8c;
+  --text-dim: #786253;
+  --accent: #e8965a;
+  --accent-strong: #f5b27d;
+  --error: #ff6b7a;
+  --success: #82d694;
+  --on-accent: #221006;
+}
+
+[data-theme="mono"] {
+  --bg-top: #1d1d1d;
+  --bg: #141414;
+  --bg-deep: #0b0b0b;
+  --bg-soft: #1c1c1c;
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-hover: rgba(255, 255, 255, 0.075);
+  --line: rgba(255, 255, 255, 0.1);
+  --text: #f1f1ef;
+  --text-mid: #a8a8a5;
+  --text-dim: #686865;
+  --accent: #f1f1ef;
+  --accent-strong: #ffffff;
+  --error: #ff6b76;
+  --success: #7ddc98;
+  --on-accent: #111111;
+}
+
+[data-theme="solar"] {
+  --bg-top: #fff7e3;
+  --bg: #fbf1d8;
+  --bg-deep: #efe0bc;
+  --bg-soft: #fffaf0;
+  --surface: rgba(74, 56, 18, 0.06);
+  --surface-hover: rgba(74, 56, 18, 0.09);
+  --line: rgba(74, 56, 18, 0.14);
+  --text: #2c2413;
+  --text-mid: #695d42;
+  --text-dim: #8b7b5c;
+  --accent: #c77a00;
+  --accent-strong: #e09510;
+  --error: #c8374d;
+  --success: #1d8a52;
+  --on-accent: #fffaf0;
+}
+
+[data-theme="paper"] {
+  --bg-top: #f5f8fc;
+  --bg: #eaf0f7;
+  --bg-deep: #dbe4ef;
+  --bg-soft: #f8fbff;
+  --surface: rgba(24, 42, 68, 0.06);
+  --surface-hover: rgba(24, 42, 68, 0.09);
+  --line: rgba(24, 42, 68, 0.14);
+  --text: #18283b;
+  --text-mid: #4e6279;
+  --text-dim: #71849a;
+  --accent: #2563eb;
+  --accent-strong: #3b82f6;
+  --error: #d13c57;
+  --success: #18875a;
+  --on-accent: #f8fbff;
+}

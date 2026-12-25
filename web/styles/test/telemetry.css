@@ -47,7 +47,7 @@
   height: 3px;
   margin-top: 6px;
   border-radius: 99px;
-  background: rgba(236, 233, 223, 0.08);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   overflow: hidden;
 }
 
@@ -86,7 +86,7 @@
   width: 6px;
   height: 6px;
   border-radius: 99px;
-  background: rgba(236, 233, 223, 0.12);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
   transition:
     width 180ms ease,
     background 180ms ease,
@@ -94,13 +94,13 @@
 }
 
 .pip.done {
-  background: rgba(245, 196, 81, 0.35);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .pip.active {
   width: 22px;
   background: var(--accent);
-  box-shadow: 0 0 12px rgba(245, 196, 81, 0.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 /* Long word counts compress the pips so 100 words still read as one compact
@@ -131,7 +131,7 @@
   width: min(440px, 100%);
   height: 4px;
   border-radius: 99px;
-  background: rgba(236, 233, 223, 0.09);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   overflow: hidden;
 }
 

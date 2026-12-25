@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="ember">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>keyrush</title>
-  <link rel="stylesheet" href="./styles/theme.css?v=2">
-  <link rel="stylesheet" href="./styles/layout.css?v=2">
-  <link rel="stylesheet" href="./styles/test/lane.css?v=2">
-  <link rel="stylesheet" href="./styles/test/telemetry.css?v=2">
-  <link rel="stylesheet" href="./styles/test/results.css?v=2">
-  <link rel="stylesheet" href="./styles/code/code.css?v=2">
-  <link rel="stylesheet" href="./styles/modal/modal.css?v=2">
+  <link rel="stylesheet" href="./styles/theme.css?v=4">
+  <link rel="stylesheet" href="./styles/themes/themes.css?v=4">
+  <link rel="stylesheet" href="./styles/layout.css?v=4">
+  <link rel="stylesheet" href="./styles/test/lane.css?v=4">
+  <link rel="stylesheet" href="./styles/test/telemetry.css?v=4">
+  <link rel="stylesheet" href="./styles/test/results.css?v=4">
+  <link rel="stylesheet" href="./styles/code/code.css?v=4">
+  <link rel="stylesheet" href="./styles/modal/modal.css?v=4">
+  <link rel="stylesheet" href="./styles/themes/theme-picker.css?v=4">
 </head>
 <body>
-  <div class="ambient-halo" aria-hidden="true"></div>
   <div class="app" id="app">
     <header class="topbar">
       <a class="brand" href="./" aria-label="keyrush home">
@@ -29,9 +30,10 @@
         <div class="chip-group" id="option-group">
           <button type="button" class="chip" data-option="punctuation">@ punctuation</button>
           <button type="button" class="chip" data-option="numbers"># numbers</button>
-          <button type="button" class="chip" data-option="glow" title="Toggle amber halo">◉ halo</button>
           <button type="button" class="chip" data-action="custom-words" aria-pressed="false"
                   title="Custom word bank">✎ words</button>
+          <button type="button" class="chip" data-action="themes"
+                  title="Color theme">◐ ember</button>
         </div>
         <div class="chip-group" id="mode-group">
           <button type="button" class="chip" data-mode="time">time</button>

@@ -10,7 +10,6 @@ const DEFAULT_CONFIG = Object.freeze({
   durationSeconds: 30,
   punctuation: false,
   numbers: false,
-  glow: true,
 });
 
 // Drives the settings toolbar and reports complete config snapshots on change.
@@ -49,9 +48,9 @@ export const createToolbar = ({
     const fixedMode = activeMode === LAUNCH_CUSTOM || activeMode === LAUNCH_CODE;
     valueGroup.hidden = fixedMode;
     // Punctuation/numbers/custom-word-bank controls only apply to generated
-    // modes; halo stays available everywhere as presentation only.
+    // modes, so fixed-text modes disable them instead of silently ignoring them.
     optionGroup.querySelectorAll("[data-option]").forEach((button) => {
-      button.disabled = fixedMode && button.dataset.option !== "glow";
+      button.disabled = fixedMode;
     });
     if (customWordsButton) customWordsButton.disabled = fixedMode;
   };

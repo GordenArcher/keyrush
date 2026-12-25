@@ -32,6 +32,16 @@ import {
   hashText,
 } from "../scripts/state/code-progress.js";
 import { buildTokens } from "../scripts/ui/focus-view/lane-model.js";
+import {
+  DEFAULT_THEME,
+  THEMES,
+  isThemeId,
+  themeName,
+} from "../scripts/theme/themes.js";
+import {
+  applyTheme,
+  createThemeStore,
+} from "../scripts/theme/theme-store.js";
 
 test("text rules reject controls and validate UTF-8 sizes", () => {
   assert.equal(isValidText("hello\n\tworld"), true);
@@ -199,6 +209,48 @@ test("lane model supports newlines and UTF-8 words", () => {
   assert.equal(tokens[0].end, 4);
   assert.equal(tokens[1].text, "na\u00efve");
   assert.equal(tokens[2].text, "two");
+});
+
+test("theme catalog exposes ten unique themes", () => {
+  assert.equal(THEMES.length, 10);
+  assert.equal(new Set(THEMES.map((theme) => theme.id)).size, 10);
+  assert.equal(isThemeId(DEFAULT_THEME), true);
+  assert.equal(isThemeId("unknown"), false);
+  assert.equal(themeName("midnight"), "Midnight");
+  assert.equal(themeName("unknown"), "Ember");
+});
+
+test("theme store persists valid choices and falls back safely", () => {
+  const map = new Map();
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, value),
+  };
+  const store = createThemeStore(storage);
+  assert.equal(store.load(), "ember");
+  assert.equal(store.save("ocean"), true);
+  assert.equal(store.load(), "ocean");
+  assert.equal(store.save("bogus"), false);
+  assert.equal(store.load(), "ocean");
+
+  const root = { dataset: {} };
+  assert.equal(applyTheme("paper", root), "paper");
+  assert.equal(root.dataset.theme, "paper");
+  assert.equal(applyTheme("bogus", root), "ember");
+  assert.equal(root.dataset.theme, "ember");
+
+  const failing = {
+    getItem: () => {
+      throw new Error("storage disabled");
+    },
+    setItem: () => {
+      throw new Error("storage disabled");
+    },
+  };
+  const fallback = createThemeStore(failing);
+  assert.equal(fallback.load(), "ember");
+  assert.equal(fallback.save("violet"), false);
+  assert.equal(createThemeStore(null).load(), "ember");
 });
 
 

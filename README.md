@@ -91,13 +91,14 @@ make web-serve
 # open http://localhost:8080
 ```
 
-The web UI mirrors the terminal's Spotlight Lane layout in a richer browser presentation: large active word, left ghost preview, right telemetry rail, progress pips or progress bar, ink/ember palette, toolbar controls, and an animated halo toggle (presentation only, it never restarts a test).
+The web UI mirrors the terminal's Spotlight Lane layout in a richer browser presentation: large active word, left ghost preview, right telemetry rail, progress pips or progress bar, ink/ember palette, and toolbar controls.
 
 - **Words and time modes:** pick 10/25/50/100 words or 15/30/60 seconds, with punctuation and numbers options. Press `Tab` to restart while typing, `Backspace` to fix a mistake, and `R`, `Tab`, `Enter`, or **next test** on results.
 - **Custom text:** the **text** button opens a composer for exact prose, sentences, or poems. Spaces/tabs collapse, line ends trim, and internal blank lines survive. UTF-8, untimed, max 4000 bytes after formatting. `Enter` types a newline (shown as `↵`), and `Tab` fills leading indentation when at an indentation start.
 - **Code mode:** the **code** button opens a composer with paste, file picker, and drag/drop. Source keeps physical lines with no soft wrapping, shows a line-number gutter, `·` spaces, `↵` newlines, vertical viewport scrolling, and horizontal scrolling on long active lines. `Enter` types a newline and auto-fills the next line's indentation; `Tab` fills remaining indentation. Files must be valid UTF-8 text under 4000 bytes after formatting. Progress saves in `localStorage` by file name and content hash, resumes on reopening, and clears on finish, retry, or content change.
 - **Custom word banks:** **✎ words** accepts inline text or a file split on spaces, tabs, commas, or newlines. UTF-8, max 20 KB; works with word/time tests, punctuation, numbers, and seeds. Use **clear bank** to return to the built-in list.
 - **Seeds:** open `/?seed=42` to make generated word/time tests reproducible from that seed. The same seed and settings produce the same initial sequence.
+- **Themes:** the **◐ theme** button opens a picker with 10 palettes (Ember, Midnight, Forest, Ocean, Violet, Rose, Copper, Mono, Solar, Paper). The selected theme is saved in `localStorage` and applies across all modes without restarting the active test.
 
 ## Tests
 

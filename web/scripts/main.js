@@ -7,8 +7,11 @@ import { createModalShell } from "./ui/modal/modal.js";
 import { createResultsView } from "./ui/results/results.js";
 import { createTelemetry } from "./ui/telemetry/telemetry.js";
 import { openTextModal } from "./ui/text-modal/text-modal.js";
+import { openThemePicker } from "./ui/theme-picker/theme-picker.js";
 import { createToolbar } from "./ui/toolbar/toolbar.js";
 import { openWordsModal } from "./ui/words-modal/words-modal.js";
+import { applyTheme, createThemeStore } from "./theme/theme-store.js";
+import { themeName } from "./theme/themes.js";
 
 const MODE_WORDS = "words";
 const MODE_TIME = "time";
@@ -20,6 +23,7 @@ const elements = {
   modeGroup: document.getElementById("mode-group"),
   valueGroup: document.getElementById("value-group"),
   optionGroup: document.getElementById("option-group"),
+  themeButton: document.querySelector('[data-action="themes"]'),
   testSection: document.getElementById("test-section"),
   testMeta: document.getElementById("test-meta"),
   resultsSection: document.getElementById("results-section"),
@@ -99,6 +103,14 @@ const readLocalStorage = () => {
   }
 };
 const codeProgress = createCodeProgressStore(readLocalStorage());
+const themeStore = createThemeStore(readLocalStorage());
+let currentTheme = applyTheme(themeStore.load());
+
+const renderThemeLabel = () => {
+  if (!elements.themeButton) return;
+  elements.themeButton.textContent = `\u25d0 ${themeName(currentTheme).toLowerCase()}`;
+};
+renderThemeLabel();
 
 // Optional ?seed=42 in the URL makes generated word/time sequences repeatable
 // without adding toolbar clutter. Successive runs advance from that base seed.
@@ -122,12 +134,6 @@ let lastToolbarConfig = null;
 let customWords = [];
 let animationFrame = 0;
 let toolbar = null;
-
-// Halo only changes how the stage looks. Separating it from gameplay settings
-// lets the toolbar update presentation without restarting any test mode.
-const applyHalo = (currentConfig) => {
-  document.body.classList.toggle("has-halo", Boolean(currentConfig.glow));
-};
 
 const saveCodePlace = () => {
   if (!game || !game.isCode()) return;
@@ -230,7 +236,6 @@ const startTest = (spec, { restoreCodeProgress = false } = {}) => {
   resultsView.hide();
   elements.testSection.hidden = false;
   elements.testSection.dataset.mode = currentConfig.mode;
-  applyHalo(currentConfig);
   focusView.reset();
   codeView.reset();
   if (toolbar) toolbar.setActiveMode(currentConfig.mode);
@@ -342,22 +347,7 @@ toolbar = createToolbar({
   valueGroup: elements.valueGroup,
   optionGroup: elements.optionGroup,
   onChange: (nextConfig) => {
-    const previous = lastToolbarConfig;
     lastToolbarConfig = { ...nextConfig };
-    const onlyGlow =
-      previous &&
-      nextConfig.glow !== previous.glow &&
-      nextConfig.mode === previous.mode &&
-      nextConfig.wordCount === previous.wordCount &&
-      nextConfig.durationSeconds === previous.durationSeconds &&
-      nextConfig.punctuation === previous.punctuation &&
-      nextConfig.numbers === previous.numbers;
-    // Halo is presentation-only across every mode; keep current progress.
-    if (onlyGlow) {
-      if (currentConfig) currentConfig.glow = nextConfig.glow;
-      applyHalo(nextConfig);
-      return;
-    }
     startGeneratedFromToolbar(nextConfig);
   },
   onRequestCustom: () => {
@@ -412,6 +402,20 @@ toolbar = createToolbar({
 
 lastToolbarConfig = toolbar.getConfig();
 toolbar.setCustomWordsActive(false);
+
+if (elements.themeButton) {
+  elements.themeButton.addEventListener("click", () => {
+    elements.themeButton.blur();
+    openThemePicker(modal, {
+      currentTheme,
+      onSelect: (themeId) => {
+        currentTheme = applyTheme(themeId);
+        themeStore.save(currentTheme);
+        renderThemeLabel();
+      },
+    });
+  });
+}
 
 elements.nextButton.addEventListener("click", () => {
   elements.nextButton.blur();
