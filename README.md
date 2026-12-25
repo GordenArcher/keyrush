@@ -24,7 +24,6 @@ make
 - `-t <seconds>`: timed mode, 1 to 300 seconds (`20` or `20s` works)
 - `-p`, `--punctuation`: add punctuation and sentence capitals
 - `-n`, `--numbers`: mix numbers into the text
-- `--halo`, `--no-halo`: show or hide the amber active-word halo (default on)
 - `--seed <number>`: reproducible word sequence
 - `-h`, `--help`: show usage
 
@@ -32,12 +31,11 @@ make
 
 - The test runs in the terminal's alternate screen so your shell comes back clean.
 - Spotlight Lane layout: one bold active word in the centre with spaced letters, the next word as a dim ghost preview on the left, and a telemetry rail on the right with live WPM, accuracy, and time.
-- Typed letters turn cream, mistakes turn coral immediately, and the caret underlines the next target character.
-- Word mode shows word progress pips below the lane; timed mode swaps them for a countdown bar and turns the timer coral in the last 5 seconds.
-- The amber halo behind the active word is on by default. Toggle it with `--no-halo` or press the backtick key mid-test without restarting.
+- Typed letters turn cream, mistakes turn coral immediately, and the next target letter is highlighted amber. Backspace restores the expected glyph.
+- Word mode shows word progress pips below the lane (compact bar for long runs); timed mode swaps them for a smoothly animated countdown bar and turns the timer coral in the last 5 seconds.
 - In punctuation mode words get marks and sentences start capitalised.
 - In numbers mode some words are replaced with random numbers from 1 to 999.
-- Press space after each word to move to the next one; Backspace fixes mistakes but still counts against accuracy.
+- Press space after each word to move to the next one.
 - After finishing, press `R` or `Tab` to retry with fresh words.
 - Esc or Ctrl+C quits. Arrow keys and other escape sequences are ignored instead of quitting.
 - Window resize redraws the layout to fit.

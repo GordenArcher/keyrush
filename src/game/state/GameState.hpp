@@ -2,22 +2,12 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstdint>
 #include <string>
 #include <vector>
 
+#include "game/state/GameConfig.hpp"
 #include "game/stats/Stats.hpp"
 #include "game/words/WordPicker.hpp"
-
-// Defaults match a bare `keyrush` run so callers only set fields they care
-// about, especially for one-off word or timed configurations.
-struct GameConfig {
-    bool timed = false;
-    int wordCount = 25;
-    double durationSeconds = 0.0;
-    TextOptions text;
-    uint32_t seed = 0;
-};
 
 // Owns all mutable typing-test state. Time is supplied from outside instead
 // of read from a clock inside, which keeps timing deterministic.

@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "harness/TestRunner.hpp"
-#include "terminal/render/WordLane.hpp"
+#include "terminal/render/lane/WordLane.hpp"
 
 namespace word_lane_test {
 

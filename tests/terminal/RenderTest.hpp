@@ -1,7 +1,8 @@
 #pragma once
 
 #include "harness/TestRunner.hpp"
-#include "terminal/render/Render.hpp"
+#include "terminal/render/chrome/Header.hpp"
+#include "terminal/render/layout/LaneLayout.hpp"
 
 namespace render_test {
 

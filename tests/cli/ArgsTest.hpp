@@ -79,24 +79,6 @@ inline void registerTests(TestRunner& runner) {
         CHECK(!timed.args.punctuation);
     });
 
-    runner.add("args controls halo flag", [] {
-        const ParseResult defaults = parse({});
-        CHECK(defaults.ok);
-        CHECK(defaults.args.halo);
-
-        const ParseResult off = parse({"--no-halo"});
-        CHECK(off.ok);
-        CHECK(!off.args.halo);
-
-        const ParseResult on = parse({"--halo"});
-        CHECK(on.ok);
-        CHECK(on.args.halo);
-
-        const ParseResult laterWins = parse({"--halo", "--no-halo"});
-        CHECK(laterWins.ok);
-        CHECK(!laterWins.args.halo);
-    });
-
     runner.add("args accepts a seed", [] {
         const ParseResult result = parse({"--seed", "42"});
         CHECK(result.ok);

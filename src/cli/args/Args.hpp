@@ -19,8 +19,6 @@ struct Args {
     double durationSeconds = 0.0;
     bool punctuation = false;
     bool numbers = false;
-    // Presentation preference; default matches the web UI halo setting.
-    bool halo = true;
     bool hasSeed = false;
     uint32_t seed = 0;
     bool showHelp = false;
@@ -110,12 +108,6 @@ inline ParseResult parseArgs(int argc, char** argv) {
             // Kept separate from punctuation so a player can practise digits
             // on their own without sentence capitals and symbols.
             result.args.numbers = true;
-            continue;
-        }
-        if (arg == "--halo" || arg == "--no-halo") {
-            // Both forms are idempotent flags; the later one in the command
-            // line wins if someone passes both.
-            result.args.halo = (arg == "--halo");
             continue;
         }
         if (arg == "--seed") {

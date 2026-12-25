@@ -15,8 +15,11 @@
 
 namespace {
 
-// 100ms keeps the timed countdown smooth without redrawing at full frame rate.
+// 100ms is enough idle wakeup to notice signals and clock ticks without
+// redrawing static screens. Once a timed run starts, poll faster so the
+// countdown, progress bar, and WPM meter advance smoothly.
 constexpr int POLL_TIMEOUT_MS = 100;
+constexpr int TIMED_POLL_TIMEOUT_MS = 33;
 
 // R on the results screen means retry. Tab is accepted too because it is a
 // common "next" convention and does not conflict with typing.
@@ -65,10 +68,9 @@ int main(int argc, char** argv) {
     config.seed = parsed.args.hasSeed ? parsed.args.seed : randomSeed();
     GameState game(config);
 
-    // Presentation state only; toggling halo or showing option badges never
-    // restarts the test or touches scoring.
+    // Presentation state only; option badges mirror CLI flags and never
+    // restart the test or touch scoring.
     render::RenderOptions renderOptions;
-    renderOptions.halo = parsed.args.halo;
     renderOptions.punctuation = parsed.args.punctuation;
     renderOptions.numbers = parsed.args.numbers;
 
@@ -99,19 +101,17 @@ int main(int argc, char** argv) {
         // this the results screen would never be drawn for timed tests.
         if (game.finished() != wasFinished) dirty = true;
 
-        const std::optional<KeyEvent> event = reader.next(POLL_TIMEOUT_MS);
+        const bool timedRunning =
+            game.timed() && game.started() && !game.finished();
+        const std::optional<KeyEvent> event =
+            reader.next(timedRunning ? TIMED_POLL_TIMEOUT_MS : POLL_TIMEOUT_MS);
         if (event) {
             // Quit keys are checked before finished handling so Esc always
             // leaves the results screen rather than being ignored as a non-r.
             if (event->kind == KeyKind::Escape || event->kind == KeyKind::CtrlC) {
                 break;
             }
-            // Backtick is never part of generated text, so it works as the
-            // terminal equivalent of the web halo toolbar toggle.
-            if (event->kind == KeyKind::Char && event->text == "`") {
-                renderOptions.halo = !renderOptions.halo;
-                dirty = true;
-            } else if (game.finished()) {
+            if (game.finished()) {
                 // Results screen ignores typing keys; only retry resets state.
                 if (isRestartKey(*event)) {
                     game.restart();
