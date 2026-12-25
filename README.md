@@ -23,6 +23,8 @@ make
 ./keyrush --help
 ```
 
+Terminal/CLI walkthrough with exact commands and sample inputs: [examples/](examples/README.md).
+
 ## Options
 
 - `-t <seconds>`: timed mode, 1 to 300 seconds (`20` or `20s` works)
