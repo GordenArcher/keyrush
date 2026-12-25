@@ -4,6 +4,7 @@
 
 #include "cli/args/Args.hpp"
 #include "cli/usage/Usage.hpp"
+#include "code/source/CodeSource.hpp"
 #include "game/state/GameState.hpp"
 #include "game/words/WordPicker.hpp"
 #include "input/keys/KeyReader.hpp"
@@ -31,6 +32,13 @@ bool isRestartKey(const KeyEvent& event) {
            (event.text == "r" || event.text == "R");
 }
 
+// Header shows only the file basename; full paths are noisy and often longer
+// than the lane summary width.
+std::string baseName(const std::string& path) {
+    const size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
 }
 
 // Owns the terminal session lifetime and input dispatch loop. All scoring and
@@ -50,6 +58,16 @@ int main(int argc, char** argv) {
         std::cout << USAGE_TEXT;
         return 0;
     }
+    CodeLoadResult codeLoad;
+    if (!parsed.args.codePath.empty()) {
+        // Load before the tty check so file errors show up even when commands
+        // are run through scripts or test harnesses.
+        codeLoad = loadCodeSource(parsed.args.codePath);
+        if (!codeLoad.ok) {
+            std::cerr << "error: " << codeLoad.error << "\n";
+            return 1;
+        }
+    }
     // Raw mode and terminal size ioctl both need a real tty; refusing early
     // avoids garbled output when input is piped in.
     if (!isatty(STDIN_FILENO)) {
@@ -66,6 +84,11 @@ int main(int argc, char** argv) {
     // Default seed mixes device and clock randomness; --seed overrides it for
     // reproducible runs.
     config.seed = parsed.args.hasSeed ? parsed.args.seed : randomSeed();
+    if (!parsed.args.codePath.empty()) {
+        config.code = true;
+        config.sourceText = codeLoad.text;
+        config.codeName = baseName(parsed.args.codePath);
+    }
     GameState game(config);
 
     // Presentation state only; option badges mirror CLI flags and never
@@ -117,8 +140,20 @@ int main(int argc, char** argv) {
                     game.restart();
                     dirty = true;
                 }
+            } else if (event->kind == KeyKind::Tab) {
+                // In code mode Tab fills the rest of the current line's
+                // leading spaces; word mode ignores Tab until results.
+                if (game.code()) {
+                    game.fillIndentation(now);
+                    dirty = true;
+                }
             } else if (event->kind == KeyKind::Backspace) {
                 game.backspace();
+                dirty = true;
+            } else if (event->kind == KeyKind::Enter) {
+                // Enter types a real newline in code mode and maps to the
+                // word separator in word mode.
+                game.typeChar(game.code() ? "\n" : " ", now);
                 dirty = true;
             } else if (event->kind == KeyKind::Char) {
                 game.typeChar(event->text, now);

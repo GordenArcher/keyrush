@@ -47,8 +47,7 @@ inline void registerTests(TestRunner& runner) {
 
         const auto enter = reader.next(100);
         CHECK(enter.has_value());
-        CHECK(enter->kind == KeyKind::Char);
-        CHECK_EQ(enter->text, " ");
+        CHECK(enter->kind == KeyKind::Enter);
 
         const auto tab = reader.next(100);
         CHECK(tab.has_value());

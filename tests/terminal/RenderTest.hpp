@@ -66,6 +66,15 @@ inline void registerTests(TestRunner& runner) {
         timed.timed = true;
         timed.durationSeconds = 20.0;
         CHECK_EQ(render::modeLabel(GameState(timed)), "20s timed");
+
+        GameConfig code;
+        code.code = true;
+        code.sourceText = "x";
+        code.codeName = "main.cpp";
+        CHECK_EQ(render::modeLabel(GameState(code)), "main.cpp");
+
+        code.codeName = "this_is_a_very_long_source_file_name.cpp";
+        CHECK_EQ(render::modeLabel(GameState(code)).size(), 24u);
     });
 }
 

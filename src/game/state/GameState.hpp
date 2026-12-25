@@ -8,6 +8,7 @@
 #include "game/state/GameConfig.hpp"
 #include "game/stats/Stats.hpp"
 #include "game/words/WordPicker.hpp"
+#include "input/utf8/Utf8.hpp"
 
 // Owns all mutable typing-test state. Time is supplied from outside instead
 // of read from a clock inside, which keeps timing deterministic.
@@ -25,7 +26,10 @@ public:
           wordCount_(config.wordCount),
           durationSeconds_(config.durationSeconds),
           timedDuration_(std::chrono::duration_cast<Clock::duration>(
-              std::chrono::duration<double>(config.durationSeconds))) {
+              std::chrono::duration<double>(config.durationSeconds))),
+          code_(config.code),
+          sourceText_(config.sourceText),
+          codeName_(config.codeName) {
         buildText();
     }
 
@@ -47,8 +51,7 @@ public:
         }
 
         const size_t index = typed_.size();
-        const bool correct =
-            index < text_.size() && key.size() == 1 && key[0] == text_[index];
+        const bool correct = index < charCount() && key == expectedAt(index);
         ++keys_;
         // Mistakes are counted on press, before any backspace can fix them,
         // so accuracy reflects raw typing rather than the final text.
@@ -56,9 +59,9 @@ public:
         typed_.push_back(key);
 
         if (!timed_) {
-            // Word mode has a fixed target; reaching its length is the only
-            // finish condition, and finishTime freezes the final WPM.
-            if (typed_.size() == text_.size()) {
+            // Word and code modes have a fixed target; reaching its character
+            // count is the only finish condition, and finishTime freezes WPM.
+            if (typed_.size() == charCount()) {
                 finished_ = true;
                 finishTime_ = now;
             }
@@ -76,6 +79,31 @@ public:
         // while the player is deciding whether to retry.
         if (finished_ || typed_.empty()) return;
         typed_.pop_back();
+    }
+
+    // Tab indent assist for code mode: fills every remaining expected space in
+    // the current line's leading indentation. It only fires while the cursor
+    // is still inside leading whitespace; mid-line Tab stays a no-op so it
+    // cannot silently insert spaces where the source expects code.
+    void fillIndentation(TimePoint now) {
+        if (finished_ || !code_) return;
+        const size_t cursor = typed_.size();
+        if (cursor >= charCount()) return;
+
+        size_t lineStart = cursor;
+        while (lineStart > 0 && expectedAt(lineStart - 1) != "\n") {
+            --lineStart;
+        }
+        // If non-space source characters precede the cursor on this line, we
+        // are past indentation and Tab must not touch anything.
+        for (size_t i = lineStart; i < cursor; ++i) {
+            if (expectedAt(i) != " ") return;
+        }
+        while (typed_.size() < charCount() &&
+               expectedAt(typed_.size()) == " ") {
+            typeChar(" ", now);
+            if (finished_) break;
+        }
     }
 
     // Called every loop iteration and before accepting a key. Only timed runs
@@ -109,13 +137,28 @@ public:
     bool finished() const { return finished_; }
     bool started() const { return started_; }
     bool timed() const { return timed_; }
+    bool code() const { return code_; }
+    const std::string& codeName() const { return codeName_; }
     int wordCount() const { return wordCount_; }
     double durationSeconds() const { return durationSeconds_; }
     const std::string& text() const { return text_; }
     const std::vector<std::string>& typed() const { return typed_; }
     int keys() const { return keys_; }
     int mistakes() const { return mistakes_; }
-    int correctChars() const { return stats::countCorrect(text_, typed_); }
+    // Word mode is ASCII so byte count equals character count; code mode
+    // counts UTF-8 codepoints because each typed entry is one full sequence.
+    size_t charCount() const {
+        return code_ ? codeCharStarts_.size() - 1 : text_.size();
+    }
+    int correctChars() const {
+        if (!code_) return stats::countCorrect(text_, typed_);
+        const size_t limit = std::min(typed_.size(), charCount());
+        int correct = 0;
+        for (size_t i = 0; i < limit; ++i) {
+            if (typed_[i] == expectedAt(i)) ++correct;
+        }
+        return correct;
+    }
     double accuracy() const { return stats::computeAccuracy(keys_, mistakes_); }
 
     // Finished runs use the stored finish time instead of now so the results
@@ -162,6 +205,12 @@ private:
     int wordCount_ = 25;
     double durationSeconds_ = 0.0;
     Clock::duration timedDuration_{};
+    bool code_ = false;
+    std::string sourceText_;
+    std::string codeName_;
+    // Byte offsets of each UTF-8 character in text_, plus a sentinel end offset.
+    // Empty in word mode where text_ is ASCII and byte indexes are enough.
+    std::vector<size_t> codeCharStarts_;
 
     std::string text_;
     std::vector<std::string> typed_;
@@ -175,7 +224,32 @@ private:
     // Timed runs start with a larger block than word runs because the target
     // is time, not word count. Extension handles long durations on demand
     // without precomputing a giant text for short runs.
+    std::string expectedAt(size_t index) const {
+        if (!code_) return std::string(1, text_[index]);
+        const size_t start = codeCharStarts_[index];
+        const size_t end = codeCharStarts_[index + 1];
+        return text_.substr(start, end - start);
+    }
+
     void buildText() {
+        if (code_) {
+            // Code mode reuses the already-normalized source verbatim; retry
+            // needs the same characters rather than a fresh random stream.
+            text_ = sourceText_;
+            codeCharStarts_.clear();
+            size_t offset = 0;
+            while (offset < text_.size()) {
+                codeCharStarts_.push_back(offset);
+                int length = utf8::sequenceLength(
+                    static_cast<unsigned char>(text_[offset]));
+                if (length < 1) length = 1;
+                offset += static_cast<size_t>(length);
+            }
+            // Sentinel lets expectedAt read end offsets without branching.
+            codeCharStarts_.push_back(text_.size());
+            return;
+        }
+        codeCharStarts_.clear();
         text_ = picker_.makeText(timed_ ? TIMED_START_WORDS : wordCount_);
     }
 

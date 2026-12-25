@@ -10,6 +10,7 @@ enum class KeyKind {
     Escape,
     CtrlC,
     Tab,
+    Enter,
     Ignore,
 };
 

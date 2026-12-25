@@ -15,6 +15,7 @@ namespace render {
 
 constexpr int PIPS_MAX_WORDS = 40;
 constexpr int COMPACT_BAR_MAX_WIDTH = 24;
+constexpr int CODE_BAR_MAX_WIDTH = 30;
 
 // Builds the progress row centered across the lane. Words mode uses pips that
 // mark completed/active/upcoming words; past PIPS_MAX_WORDS or when pips do not
@@ -77,6 +78,32 @@ inline std::string buildProgressRow(const GameState& game,
         std::max(0, (lane.laneWidth - contentWidth) / 2);
     const int rightPad =
         std::max(0, lane.laneWidth - leftPad - contentWidth);
+    return std::string(static_cast<size_t>(leftPad), ' ') + content +
+           std::string(static_cast<size_t>(rightPad), ' ');
+}
+
+// Code mode tracks progress through the source file with a smooth bar plus a
+// line counter so players know how far through the file they are.
+inline std::string buildCodeProgressRow(const GameState& game,
+                                        size_t currentLine, size_t totalLines,
+                                        const LaneLayout& lane) {
+    const size_t totalChars = std::max<size_t>(1, game.charCount());
+    const double ratio = std::min(
+        1.0, static_cast<double>(game.typed().size()) /
+                 static_cast<double>(totalChars));
+    const size_t shownLine = std::min(currentLine + 1, std::max<size_t>(1, totalLines));
+    const std::string label =
+        " " + std::to_string(shownLine) + "/" +
+        std::to_string(std::max<size_t>(1, totalLines));
+    const int barWidth = std::min(
+        CODE_BAR_MAX_WIDTH,
+        std::max(4, lane.laneWidth - static_cast<int>(label.size())));
+    std::string content =
+        buildSmoothBar(ratio, barWidth, COLOR_ACCENT, COLOR_DIM);
+    content += std::string(COLOR_DIM) + label + COLOR_RESET;
+    const int contentWidth = barWidth + static_cast<int>(label.size());
+    const int leftPad = std::max(0, (lane.laneWidth - contentWidth) / 2);
+    const int rightPad = std::max(0, lane.laneWidth - leftPad - contentWidth);
     return std::string(static_cast<size_t>(leftPad), ' ') + content +
            std::string(static_cast<size_t>(rightPad), ' ');
 }

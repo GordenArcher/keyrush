@@ -22,6 +22,9 @@ struct Args {
     bool hasSeed = false;
     uint32_t seed = 0;
     bool showHelp = false;
+    // Empty means generated word/timed mode. Non-empty names a source file
+    // for code mode, either positional (`keyrush main.go`) or via --code.
+    std::string codePath;
 };
 
 struct ParseResult {
@@ -72,6 +75,16 @@ inline ParseResult parseArgs(int argc, char** argv) {
             result.args.showHelp = true;
             // Short-circuit so help works without validating anything after it.
             return result;
+        }
+        if (arg == "--code") {
+            if (!result.args.codePath.empty()) {
+                return args_detail::fail("duplicate code file");
+            }
+            if (i + 1 >= argc) {
+                return args_detail::fail("missing value for --code");
+            }
+            result.args.codePath = argv[++i];
+            continue;
         }
         if (arg == "-t") {
             if (hasDuration) return args_detail::fail("duplicate -t option");
@@ -128,27 +141,47 @@ inline ParseResult parseArgs(int argc, char** argv) {
         if (!arg.empty() && arg[0] == '-') {
             return args_detail::fail("unknown option: " + arg);
         }
-        // A second positional value is ambiguous, so reject it instead of
-        // letting the last one win without telling the user.
-        if (hasWordCount) return args_detail::fail("unexpected argument: " + arg);
+        // Positional args are either an integer word count or a source path.
+        // Checking numeric first keeps existing `keyrush 25` behavior intact
+        // and lets any non-numeric value fall through to file loading where
+        // missing-file errors are much clearer than "invalid word count".
         uint64_t words = 0;
-        if (!args_detail::parseUint64(arg, words)) {
-            return args_detail::fail("invalid word count: " + arg);
+        if (args_detail::parseUint64(arg, words)) {
+            if (hasWordCount) {
+                return args_detail::fail("unexpected argument: " + arg);
+            }
+            if (words < 1 || words > static_cast<uint64_t>(MAX_WORDS)) {
+                // Validate after parsing rather than clamping; a typo like 250
+                // should tell the user the limit instead of silently using 200.
+                return args_detail::fail("word count must be between 1 and " +
+                                         std::to_string(MAX_WORDS));
+            }
+            hasWordCount = true;
+            result.args.wordCount = static_cast<int>(words);
+            continue;
         }
-        if (words < 1 || words > static_cast<uint64_t>(MAX_WORDS)) {
-            // Validate after parsing rather than clamping; a typo like 250
-            // should tell the user the limit instead of silently using 200.
-            return args_detail::fail("word count must be between 1 and " +
-                                     std::to_string(MAX_WORDS));
+        if (!result.args.codePath.empty()) {
+            return args_detail::fail("unexpected argument: " + arg);
         }
-        hasWordCount = true;
-        result.args.wordCount = static_cast<int>(words);
+        result.args.codePath = arg;
     }
 
     // Timed mode generates its own stream of words, so a word count has no
     // meaning there. Rejecting the combination avoids surprising precedence.
     if (hasDuration && hasWordCount) {
         return args_detail::fail("cannot combine a word count with -t");
+    }
+    if (!result.args.codePath.empty()) {
+        if (hasWordCount) {
+            return args_detail::fail("cannot combine a word count with a code file");
+        }
+        if (hasDuration) {
+            return args_detail::fail("timed mode is not supported with a code file");
+        }
+        if (result.args.punctuation || result.args.numbers) {
+            return args_detail::fail(
+                "punctuation and numbers options are not supported with a code file");
+        }
     }
     return result;
 }

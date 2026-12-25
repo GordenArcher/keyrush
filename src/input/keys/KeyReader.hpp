@@ -37,12 +37,9 @@ public:
         }
         if (lead == KEY_TAB) return makeEvent(KeyKind::Tab);
         if (lead == KEY_ENTER || lead == KEY_LINE_FEED) {
-            // Enter is treated as space because text never stores newlines;
-            // line breaks are visual and decided at render time.
-            KeyEvent event;
-            event.kind = KeyKind::Char;
-            event.text = " ";
-            return event;
+            // Keep Enter distinct from space so word mode can map it to a
+            // space while code mode types a real newline.
+            return makeEvent(KeyKind::Enter);
         }
         // Other control bytes have no typing meaning; dropping them keeps
         // them from being counted as wrong characters.

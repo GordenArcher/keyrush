@@ -59,7 +59,13 @@ inline void drawActive(std::string& out, const GameState& game,
         appendSpaces(out, lane.gap);
         out += centerRows[row];
         appendSpaces(out, lane.gap);
-        out += telemetryRows[row];
+        // Telemetry block starts one row below the lane top, matching the
+        // hero's one-row breathing room and spanning through the last row.
+        if (row >= 1 && row < 1 + TELEMETRY_HEIGHT) {
+            out += telemetryRows[static_cast<size_t>(row - 1)];
+        } else {
+            appendSpaces(out, lane.telemetryWidth);
+        }
         out += "\033[K\n";
     }
 
@@ -68,22 +74,7 @@ inline void drawActive(std::string& out, const GameState& game,
     out += buildProgressRow(game, tokens, activeIndex, now, lane);
     out += "\033[K\n";
 
-    // Hint anchors to the last row; never emit a newline on the final terminal
-    // row or the alternate screen scrolls and breaks the vertical layout.
-    const int drawnRows = TOP_BRAND_ROWS + topPad + contentRows;
-    const int hintRow = size.rows - BOTTOM_HINT_ROWS;
-    for (int row = drawnRows; row < hintRow; ++row) appendBlankLine(out);
-    if (drawnRows <= hintRow) {
-        int hintWidth = 0;
-        const std::string hint = buildHint(lane.laneWidth, hintWidth);
-        if (!hint.empty()) {
-            appendSpaces(out,
-                         lane.laneLeft +
-                             std::max(0, (lane.laneWidth - hintWidth) / 2));
-            out += hint;
-        }
-        out += "\033[K";
-    }
+    appendBottomHint(out, size, lane, false, topPad, contentRows);
 }
 
 }

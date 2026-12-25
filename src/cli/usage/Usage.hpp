@@ -10,7 +10,8 @@ constexpr const char* USAGE_TEXT =
     "usage:\n"
     "  keyrush [words]           word test, 1-200 words (default 25)\n"
     "  keyrush -t <seconds>      timed test, 1-300 seconds (e.g. -t 20s)\n"
-    "  keyrush [options] <words>\n"
+    "  keyrush <file>            code test from a source file\n"
+    "  keyrush --code <file>     same as positional file form\n"
     "\n"
     "options:\n"
     "  -t <seconds>              timed mode with a live countdown\n"
@@ -22,5 +23,7 @@ constexpr const char* USAGE_TEXT =
     "keys:\n"
     "  type                      type the highlighted text\n"
     "  backspace                 fix a mistake (still costs accuracy)\n"
+    "  enter                     type a newline in code mode\n"
+    "  tab                       fill indentation in code mode\n"
     "  r / tab                   retry after finishing\n"
     "  esc / ctrl+c              quit\n";

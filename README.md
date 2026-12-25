@@ -16,6 +16,7 @@ make
 ./keyrush 50       # any count from 1 to 200
 ./keyrush -t 20s   # timed test with a live countdown
 ./keyrush 30 --punctuation --numbers
+./keyrush main.go  # code test from a source file
 ./keyrush --help
 ```
 
@@ -25,6 +26,7 @@ make
 - `-p`, `--punctuation`: add punctuation and sentence capitals
 - `-n`, `--numbers`: mix numbers into the text
 - `--seed <number>`: reproducible word sequence
+- `--code <file>`: source file code test (same as positional file arg)
 - `-h`, `--help`: show usage
 
 ## How it works
@@ -39,6 +41,17 @@ make
 - After finishing, press `R` or `Tab` to retry with fresh words.
 - Esc or Ctrl+C quits. Arrow keys and other escape sequences are ignored instead of quitting.
 - Window resize redraws the layout to fit.
+
+## Code mode
+
+`./keyrush path/to/file` turns a source file into a typing test that preserves real symbols and indentation:
+
+- Tabs expand to 4-column tab stops; trailing spaces and outer blank lines are trimmed
+- Spaces are shown as `·`, newlines as `↵`, and line numbers sit in a gutter
+- `Enter` types a newline; `Tab` fills the remaining leading indentation on the current line
+- Code mode is untimed and works with non-numeric file paths or `--code <file>`
+- Files must be valid UTF-8 text and under 4000 bytes after formatting; binary, empty, and malformed-UTF-8 files fail with a clear error
+- Completion is line/char based and shows the same telemetry rail and centered results card
 
 ## Results
 
@@ -65,7 +78,7 @@ make test       # C++ unit tests
 make web-test   # web game logic tests (requires Node)
 ```
 
-C++ tests cover argument parsing, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, and game state logic.
+C++ tests cover argument parsing, code source loading and normalization, code mode typing/indent assist, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, code line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, and game state logic.
 
 ## License
 

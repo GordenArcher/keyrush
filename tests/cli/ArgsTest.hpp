@@ -95,8 +95,28 @@ inline void registerTests(TestRunner& runner) {
     runner.add("args rejects bad word counts", [] {
         CHECK(!parse({"0"}).ok);
         CHECK(!parse({"201"}).ok);
-        CHECK(!parse({"abc"}).ok);
         CHECK(!parse({"25", "30"}).ok);
+    });
+
+    runner.add("args accepts a source file positional and --code", [] {
+        const ParseResult positional = parse({"main.go"});
+        CHECK(positional.ok);
+        CHECK_EQ(positional.args.codePath, "main.go");
+
+        const ParseResult explicitFlag = parse({"--code", "src/main.cpp"});
+        CHECK(explicitFlag.ok);
+        CHECK_EQ(explicitFlag.args.codePath, "src/main.cpp");
+
+        CHECK(!parse({"--code"}).ok);
+        CHECK(!parse({"--code", "a.txt", "--code", "b.txt"}).ok);
+        CHECK(!parse({"a.txt", "b.txt"}).ok);
+    });
+
+    runner.add("args rejects timed and text flags with code file", [] {
+        CHECK(!parse({"-t", "20s", "main.go"}).ok);
+        CHECK(!parse({"main.go", "-p"}).ok);
+        CHECK(!parse({"main.go", "--numbers"}).ok);
+        CHECK(!parse({"25", "--code", "main.go"}).ok);
     });
 
     runner.add("args rejects bad timed durations", [] {

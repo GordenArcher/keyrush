@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstddef>
+#include <string>
+#include <vector>
+
 namespace utf8 {
 
 // Returns how many bytes the sequence starting with lead should occupy, or 0
@@ -22,6 +26,38 @@ inline int sequenceLength(unsigned char lead) {
 inline bool isContinuation(unsigned char byte) {
     // Masking the top two bits rejects lead and ASCII bytes in the same check.
     return (byte & 0xC0) == 0x80;
+}
+
+// Splits a UTF-8 string into one string per codepoint in source order. Code
+// mode indexes typing by character rather than byte so multi-byte glyphs count
+// as one keypress and render as one cell. Malformed lead bytes advance one
+// byte to guarantee progress; file loading validates text before it gets here.
+inline std::vector<std::string> splitChars(const std::string& text) {
+    std::vector<std::string> chars;
+    size_t i = 0;
+    while (i < text.size()) {
+        const unsigned char lead = static_cast<unsigned char>(text[i]);
+        int length = sequenceLength(lead);
+        if (length < 1) length = 1;
+        if (i + static_cast<size_t>(length) > text.size()) {
+            length = static_cast<int>(text.size() - i);
+        }
+        bool valid = true;
+        for (int j = 1; j < length; ++j) {
+            if (!isContinuation(static_cast<unsigned char>(text[i + static_cast<size_t>(j)]))) {
+                valid = false;
+                break;
+            }
+        }
+        if (length > 1 && !valid) {
+            chars.push_back(text.substr(i, 1));
+            ++i;
+            continue;
+        }
+        chars.push_back(text.substr(i, static_cast<size_t>(length)));
+        i += static_cast<size_t>(length);
+    }
+    return chars;
 }
 
 }

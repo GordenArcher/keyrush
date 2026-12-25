@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include "game/words/TextOptions.hpp"
 
@@ -12,4 +13,9 @@ struct GameConfig {
     double durationSeconds = 0.0;
     TextOptions text;
     uint32_t seed = 0;
+    // Code mode uses sourceText verbatim instead of WordPicker output. The
+    // name is shown in the header so the player knows what file is loaded.
+    bool code = false;
+    std::string sourceText;
+    std::string codeName;
 };

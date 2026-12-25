@@ -14,7 +14,9 @@
 
 namespace render {
 
-constexpr int TELEMETRY_START_ROW = 1;
+// Five rows: WPM label, WPM value, smooth meter, ACC, TIME/LEFT. Views place
+// this fixed block themselves so active and code layouts can center it.
+constexpr int TELEMETRY_HEIGHT = 5;
 constexpr int MAX_METER_WPM = 120;
 constexpr double TIMED_WARNING_SECONDS = 5.0;
 
@@ -34,28 +36,28 @@ inline std::string buildTelemetryRow(const std::string& content,
 // visible from the corner of the eye without interrupting typing.
 inline std::vector<std::string> buildTelemetryRows(
     const GameState& game, GameState::TimePoint now, int telemetryWidth) {
-    std::vector<std::string> rows(LANE_ROWS, "");
+    std::vector<std::string> rows(TELEMETRY_HEIGHT, "");
     const int contentWidth = std::max(1, telemetryWidth - 2);
     const double wpmValue = game.wpm(now);
     const std::string wpmText =
         std::to_string(static_cast<int>(std::llround(wpmValue)));
 
-    rows[TELEMETRY_START_ROW] = buildTelemetryRow(
+    rows[0] = buildTelemetryRow(
         std::string(COLOR_DIM) + "WPM" + COLOR_RESET, 3, telemetryWidth);
-    rows[TELEMETRY_START_ROW + 1] = buildTelemetryRow(
+    rows[1] = buildTelemetryRow(
         std::string(COLOR_TEXT_BOLD) + wpmText + COLOR_RESET,
         static_cast<int>(wpmText.size()), telemetryWidth);
 
     const int barWidth = std::clamp(contentWidth, 6, 12);
     const double ratio = std::clamp(wpmValue / MAX_METER_WPM, 0.0, 1.0);
-    rows[TELEMETRY_START_ROW + 2] = buildTelemetryRow(
+    rows[2] = buildTelemetryRow(
         buildSmoothBar(ratio, barWidth, COLOR_ACCENT, COLOR_DIM), barWidth,
         telemetryWidth);
 
     const double accuracyValue = game.keys() == 0 ? 100.0 : game.accuracy();
     const std::string accuracyText =
         std::to_string(static_cast<int>(std::llround(accuracyValue))) + "%";
-    rows[TELEMETRY_START_ROW + 3] = buildTelemetryRow(
+    rows[3] = buildTelemetryRow(
         std::string(COLOR_DIM) + "ACC  " + COLOR_RESET + COLOR_TEXT_BOLD +
             accuracyText + COLOR_RESET,
         5 + static_cast<int>(accuracyText.size()), telemetryWidth);
@@ -67,7 +69,7 @@ inline std::vector<std::string> buildTelemetryRows(
     const bool warning = isTimed && game.started() && !game.finished() &&
                          timeValue <= TIMED_WARNING_SECONDS;
     const char* timeColor = warning ? COLOR_ERROR_BOLD : COLOR_TEXT_BOLD;
-    rows[TELEMETRY_START_ROW + 4] = buildTelemetryRow(
+    rows[4] = buildTelemetryRow(
         std::string(COLOR_DIM) + (isTimed ? "LEFT " : "TIME ") + COLOR_RESET +
             timeColor + timeText + COLOR_RESET,
         5 + static_cast<int>(timeText.size()), telemetryWidth);
