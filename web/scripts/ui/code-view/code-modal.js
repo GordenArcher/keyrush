@@ -19,7 +19,7 @@ export const openCodeModal = (
   body.className = "modal-form";
 
   const recentEl = document.createElement("div");
-  recentEl.className = "recent-code";
+  recentEl.className = "recent-list-section";
 
   const textarea = document.createElement("textarea");
   textarea.className = "modal-textarea";

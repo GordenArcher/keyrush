@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>keyrush</title>
-  <link rel="stylesheet" href="./styles/theme.css?v=4">
-  <link rel="stylesheet" href="./styles/themes/themes.css?v=4">
-  <link rel="stylesheet" href="./styles/layout.css?v=4">
-  <link rel="stylesheet" href="./styles/test/lane.css?v=4">
-  <link rel="stylesheet" href="./styles/test/telemetry.css?v=4">
-  <link rel="stylesheet" href="./styles/test/results.css?v=4">
-  <link rel="stylesheet" href="./styles/code/code.css?v=4">
-  <link rel="stylesheet" href="./styles/modal/modal.css?v=4">
-  <link rel="stylesheet" href="./styles/themes/theme-picker.css?v=4">
+  <link rel="stylesheet" href="./styles/theme.css?v=5">
+  <link rel="stylesheet" href="./styles/themes/themes.css?v=5">
+  <link rel="stylesheet" href="./styles/layout.css?v=5">
+  <link rel="stylesheet" href="./styles/test/lane.css?v=5">
+  <link rel="stylesheet" href="./styles/test/telemetry.css?v=5">
+  <link rel="stylesheet" href="./styles/test/results.css?v=5">
+  <link rel="stylesheet" href="./styles/code/code.css?v=5">
+  <link rel="stylesheet" href="./styles/modal/modal.css?v=5">
+  <link rel="stylesheet" href="./styles/themes/theme-picker.css?v=5">
+  <link rel="stylesheet" href="./styles/bank-sidebar/bank-sidebar.css?v=5">
 </head>
 <body>
   <div class="app" id="app">
@@ -32,6 +33,8 @@
           <button type="button" class="chip" data-option="numbers"># numbers</button>
           <button type="button" class="chip" data-action="custom-words" aria-pressed="false"
                   title="Custom word bank">✎ words</button>
+          <button type="button" class="chip" data-action="word-banks"
+                  title="Saved word banks">☰ banks</button>
           <button type="button" class="chip" data-action="themes"
                   title="Color theme">◐ ember</button>
         </div>
@@ -126,6 +129,18 @@
     </footer>
   </div>
 
+  <div class="bank-sidebar-backdrop" id="bank-sidebar-backdrop" hidden></div>
+  <aside class="bank-sidebar" id="bank-sidebar" aria-label="Saved word banks" hidden>
+    <div class="bank-sidebar-head">
+      <h2 class="bank-sidebar-title">word banks</h2>
+      <button type="button" class="bank-sidebar-close" id="bank-sidebar-close" aria-label="Close saved banks">×</button>
+    </div>
+    <div class="bank-sidebar-body">
+      <div class="recent-list-section" id="bank-sidebar-list"></div>
+      <p class="bank-sidebar-empty" id="bank-sidebar-empty">No saved banks yet. Create one with ✎ words.</p>
+    </div>
+  </aside>
+
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
@@ -137,6 +152,6 @@
     </div>
   </div>
 
-  <script type="module" src="./scripts/main.js"></script>
+  <script type="module" src="./scripts/main.js?v=5"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { renderRecentList } from "../recent-list/recent-list.js";
+
 const PASTED_NAME = "pasted-code";
 const PREVIEW_MAX_CHARS = 72;
 
@@ -22,60 +24,27 @@ export const renderRecentCode = ({
   onSelect,
   onRemove,
 }) => {
-  container.replaceChildren();
-  if (!entries || entries.length === 0) {
-    container.hidden = true;
-    return;
-  }
-  container.hidden = false;
-
-  const label = document.createElement("span");
-  label.className = "recent-code-label";
-  label.textContent = "recent";
-
-  const list = document.createElement("div");
-  list.className = "recent-code-list";
-
-  entries.forEach((entry) => {
-    const row = document.createElement("div");
-    row.className = "recent-code-row";
-
-    const loadButton = document.createElement("button");
-    loadButton.type = "button";
-    loadButton.className = "recent-code-load";
-    loadButton.title = `Load ${displayName(entry)}`;
-
-    const name = document.createElement("span");
-    name.className = "recent-code-name";
-    name.textContent = displayName(entry);
-
-    const preview = document.createElement("span");
-    preview.className = "recent-code-preview";
-    preview.textContent = firstVisibleLine(entry.text);
-
-    const progress = document.createElement("span");
-    progress.className = "recent-code-progress";
-    const cursor = progressStore ? progressStore.load(entry.name, entry.text) : null;
+  const items = (entries || []).map((entry) => {
+    const cursor = progressStore
+      ? progressStore.load(entry.name, entry.text)
+      : null;
+    let meta = "new";
     if (cursor && cursor > 0) {
       const total = Math.max(1, Array.from(entry.text).length);
-      progress.textContent = `${Math.min(100, Math.round((cursor / total) * 100))}%`;
-    } else {
-      progress.textContent = "new";
+      meta = `${Math.min(100, Math.round((cursor / total) * 100))}%`;
     }
-
-    loadButton.append(name, preview, progress);
-    loadButton.addEventListener("click", () => onSelect(entry));
-
-    const removeButton = document.createElement("button");
-    removeButton.type = "button";
-    removeButton.className = "recent-code-remove";
-    removeButton.textContent = "\u00d7";
-    removeButton.setAttribute("aria-label", `Remove ${displayName(entry)}`);
-    removeButton.addEventListener("click", () => onRemove(entry));
-
-    row.append(loadButton, removeButton);
-    list.appendChild(row);
+    return {
+      name: displayName(entry),
+      preview: firstVisibleLine(entry.text),
+      meta,
+      value: entry,
+    };
   });
-
-  container.append(label, list);
+  renderRecentList({
+    container,
+    labelText: "recent",
+    items,
+    onSelect,
+    onRemove,
+  });
 };

@@ -5,10 +5,12 @@ import {
 import { bindFileDrop, readFileBytes } from "../modal/file-drop.js";
 
 const TEXTAREA_ROWS = 7;
+const DEFAULT_BANK_NAME = "custom bank";
 
 // Custom word-bank composer for generated word/time tests. Inline text and
 // uploaded files share the same parser; applying a bank restarts word/time
-// tests, while clearing restores the compiled bank.
+// tests, while clearing restores the compiled bank. Applied banks are saved
+// by the controller so the sidebar can apply them again in one click.
 export const openWordsModal = (modal, { currentWords = [], onSubmit }) => {
   const body = document.createElement("div");
   body.className = "modal-form";
@@ -46,6 +48,8 @@ export const openWordsModal = (modal, { currentWords = [], onSubmit }) => {
   errorEl.setAttribute("role", "alert");
   body.append(dropZone, fileInput, textarea, hintEl, errorEl);
 
+  let loadedName = "";
+
   const handleFile = async (file) => {
     errorEl.textContent = "";
     try {
@@ -58,6 +62,7 @@ export const openWordsModal = (modal, { currentWords = [], onSubmit }) => {
       // Show the parsed entries one per line so the textarea matches exactly
       // what applying the bank will use.
       textarea.value = prepared.words.join("\n");
+      loadedName = file.name;
       fileNameEl.textContent = file.name;
     } catch {
       errorEl.textContent = "could not read that word list file";
@@ -80,7 +85,7 @@ export const openWordsModal = (modal, { currentWords = [], onSubmit }) => {
       errorEl.textContent = prepared.error;
       return;
     }
-    onSubmit(prepared.words);
+    onSubmit(prepared.words, loadedName || DEFAULT_BANK_NAME);
     modal.close();
   };
 

@@ -32,6 +32,7 @@ import {
   hashText,
 } from "../scripts/state/code-progress.js";
 import { createCodeLibrary } from "../scripts/state/code-library.js";
+import { createWordBankLibrary } from "../scripts/game/words/library/store.js";
 import { buildTokens } from "../scripts/ui/focus-view/lane-model.js";
 import {
   DEFAULT_THEME,
@@ -210,6 +211,49 @@ test("lane model supports newlines and UTF-8 words", () => {
   assert.equal(tokens[0].end, 4);
   assert.equal(tokens[1].text, "na\u00efve");
   assert.equal(tokens[2].text, "two");
+});
+
+test("word bank library keeps saved banks bounded and deduped", () => {
+  const map = new Map();
+  const storage = {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, value),
+  };
+  const library = createWordBankLibrary(storage);
+  assert.deepEqual(library.list(), []);
+  assert.equal(library.add("", ["one"]), false);
+  assert.equal(library.add("empty", []), false);
+  assert.equal(library.add("first", ["alpha", "beta"]), true);
+  assert.equal(library.add("second", ["gamma"]), true);
+  assert.equal(library.add("first", ["alpha", "beta"]), true);
+  assert.deepEqual(
+    library.list().map((entry) => entry.name),
+    ["first", "second"],
+  );
+  assert.deepEqual(library.list()[0].words, ["alpha", "beta"]);
+  library.remove("second", ["gamma"]);
+  assert.deepEqual(
+    library.list().map((entry) => entry.name),
+    ["first"],
+  );
+  for (let i = 0; i < 12; i += 1) {
+    library.add(`bank${i}`, [`word${i}`]);
+  }
+  assert.equal(library.list().length, 8);
+  assert.equal(library.list()[0].name, "bank11");
+
+  const broken = {
+    getItem: () => {
+      throw new Error("storage disabled");
+    },
+    setItem: () => {
+      throw new Error("storage disabled");
+    },
+  };
+  const fallback = createWordBankLibrary(broken);
+  assert.deepEqual(fallback.list(), []);
+  assert.equal(fallback.add("bank", ["word"]), false);
+  assert.deepEqual(createWordBankLibrary(null).list(), []);
 });
 
 test("theme catalog exposes ten unique themes", () => {

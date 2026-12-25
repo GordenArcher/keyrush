@@ -1,4 +1,5 @@
 import { GameState } from "./state/game-state.js";
+import { createWordBankLibrary } from "./game/words/library/store.js";
 import { createCodeLibrary } from "./state/code-library.js";
 import { createCodeProgressStore } from "./state/code-progress.js";
 import { openCodeModal } from "./ui/code-view/code-modal.js";
@@ -8,6 +9,7 @@ import { createModalShell } from "./ui/modal/modal.js";
 import { createResultsView } from "./ui/results/results.js";
 import { createTelemetry } from "./ui/telemetry/telemetry.js";
 import { openTextModal } from "./ui/text-modal/text-modal.js";
+import { createBankSidebar } from "./ui/bank-sidebar/bank-sidebar.js";
 import { openThemePicker } from "./ui/theme-picker/theme-picker.js";
 import { createToolbar } from "./ui/toolbar/toolbar.js";
 import { openWordsModal } from "./ui/words-modal/words-modal.js";
@@ -24,6 +26,12 @@ const elements = {
   modeGroup: document.getElementById("mode-group"),
   valueGroup: document.getElementById("value-group"),
   optionGroup: document.getElementById("option-group"),
+  bankButton: document.querySelector('[data-action="word-banks"]'),
+  bankSidebarBackdrop: document.getElementById("bank-sidebar-backdrop"),
+  bankSidebar: document.getElementById("bank-sidebar"),
+  bankSidebarClose: document.getElementById("bank-sidebar-close"),
+  bankSidebarList: document.getElementById("bank-sidebar-list"),
+  bankSidebarEmpty: document.getElementById("bank-sidebar-empty"),
   themeButton: document.querySelector('[data-action="themes"]'),
   testSection: document.getElementById("test-section"),
   testMeta: document.getElementById("test-meta"),
@@ -105,6 +113,7 @@ const readLocalStorage = () => {
 };
 const codeProgress = createCodeProgressStore(readLocalStorage());
 const codeLibrary = createCodeLibrary(readLocalStorage());
+const wordBanks = createWordBankLibrary(readLocalStorage());
 const themeStore = createThemeStore(readLocalStorage());
 let currentTheme = applyTheme(themeStore.load());
 
@@ -136,6 +145,7 @@ let lastToolbarConfig = null;
 let customWords = [];
 let animationFrame = 0;
 let toolbar = null;
+let bankSidebar = null;
 
 const saveCodePlace = () => {
   if (!game || !game.isCode()) return;
@@ -286,6 +296,7 @@ const startGeneratedFromToolbar = (toolbarConfig) => {
 const handleKeydown = (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (!game || modal.isOpen()) return;
+  if (bankSidebar && bankSidebar.isOpen()) return;
 
   if (game.finished) {
     if (
@@ -391,7 +402,8 @@ toolbar = createToolbar({
   onRequestWords: () => {
     openWordsModal(modal, {
       currentWords: customWords,
-      onSubmit: (words) => {
+      onSubmit: (words, bankName) => {
+        if (words) wordBanks.add(bankName, words);
         customWords = words || [];
         toolbar.setCustomWordsActive(customWords.length > 0);
         if (
@@ -407,6 +419,30 @@ toolbar = createToolbar({
 
 lastToolbarConfig = toolbar.getConfig();
 toolbar.setCustomWordsActive(false);
+
+bankSidebar = createBankSidebar({
+  backdrop: elements.bankSidebarBackdrop,
+  sidebar: elements.bankSidebar,
+  closeButton: elements.bankSidebarClose,
+  listEl: elements.bankSidebarList,
+  emptyEl: elements.bankSidebarEmpty,
+  wordBanks,
+  onApply: (entry) => {
+    // Applying from the sidebar moves the bank to the top of the saved list
+    // so the drawer doubles as a recent-bank history.
+    wordBanks.add(entry.name, entry.words);
+    customWords = entry.words;
+    toolbar.setCustomWordsActive(true);
+    startGeneratedFromToolbar(lastToolbarConfig || toolbar.getConfig());
+  },
+});
+
+if (elements.bankButton) {
+  elements.bankButton.addEventListener("click", () => {
+    elements.bankButton.blur();
+    if (bankSidebar) bankSidebar.open();
+  });
+}
 
 if (elements.themeButton) {
   elements.themeButton.addEventListener("click", () => {

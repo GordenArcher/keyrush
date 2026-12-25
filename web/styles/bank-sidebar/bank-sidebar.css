@@ -1,0 +1,89 @@
+.bank-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(5, 7, 10, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.bank-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 41;
+  width: min(360px, 92vw);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border-left: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--bg-soft), var(--bg-deep));
+  box-shadow: -24px 0 70px rgba(0, 0, 0, 0.45);
+  animation: bank-sidebar-in 180ms ease both;
+}
+
+@keyframes bank-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.bank-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bank-sidebar-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.bank-sidebar-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-mid);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.bank-sidebar-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.bank-sidebar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bank-sidebar .recent-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.bank-sidebar .recent-list-load {
+  padding: 10px 11px;
+}
+
+.bank-sidebar-empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
