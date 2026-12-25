@@ -7,6 +7,8 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "game/words/TextOptions.hpp"
 #include "game/words/Words.hpp"
@@ -28,19 +30,22 @@ class WordPicker {
 public:
     // Explicit seed rather than device randomness inside the constructor so
     // --seed and retries can reproduce the same word stream from one value.
-    // Options default to plain words so existing seeds keep their old output.
-    explicit WordPicker(uint32_t seed, TextOptions options = {})
-        : rng_(seed),
-          pick_(0, WORDS.size() - 1),
+    // Options default to plain words. Custom words replace the bank when
+    // --words is passed; an empty vector falls back to the compiled list.
+    explicit WordPicker(uint32_t seed, TextOptions options = {},
+                        std::vector<std::string> customWords = {})
+        : words_(customWords.empty() ? defaultWords() : std::move(customWords)),
+          rng_(seed),
+          pick_(0, words_.size() - 1),
           chance_(0, 99),
           number_(1, 999),
           punctuationKind_(0, PUNCTUATION_SUFFIXES.size() - 1),
           options_(options) {}
 
     // The distribution is kept as a member so the bounds are only built once;
-    // WORDS is fixed at compile time and never resized.
+    // the word bank is fixed after construction and never resized.
     std::string nextWord() {
-        return std::string(WORDS[pick_(rng_)]);
+        return words_[pick_(rng_)];
     }
 
     // Generates one typed chunk for harder modes. Plain mode delegates
@@ -94,6 +99,13 @@ public:
     }
 
 private:
+    // Copied once per picker instead of holding a pointer to WORDS so custom
+    // banks and the compiled bank share the same indexing code path.
+    static std::vector<std::string> defaultWords() {
+        return std::vector<std::string>(WORDS.begin(), WORDS.end());
+    }
+
+    std::vector<std::string> words_;
     std::mt19937 rng_;
     std::uniform_int_distribution<size_t> pick_;
     std::uniform_int_distribution<int> chance_;

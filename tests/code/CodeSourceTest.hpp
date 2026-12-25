@@ -23,20 +23,20 @@ inline void writeFile(const std::string& path, const std::string& content) {
 
 inline void registerTests(TestRunner& runner) {
     runner.add("code normalizer expands tabs to tab stops", [] {
-        CHECK_EQ(code_source::normalizeSource("\tint x;\n\t\treturn x;"),
+        CHECK_EQ(text_format::normalizeText("\tint x;\n\t\treturn x;"),
                  "    int x;\n        return x;");
-        CHECK_EQ(code_source::normalizeSource("a\tb"),
+        CHECK_EQ(text_format::normalizeText("a\tb"),
                  "a" + std::string(3, ' ') + "b");
     });
 
     runner.add("code normalizer trims whitespace and outer blank lines", [] {
         const std::string raw = "\n\n  \n\tfunc main() {  \n\n\t\treturn\n}\n\n";
-        CHECK_EQ(code_source::normalizeSource(raw),
+        CHECK_EQ(text_format::normalizeText(raw),
                  "    func main() {\n\n        return\n}");
     });
 
     runner.add("code normalizer handles CRLF and lone CR", [] {
-        CHECK_EQ(code_source::normalizeSource("a\r\nb\rc"), "a\nb\nc");
+        CHECK_EQ(text_format::normalizeText("a\r\nb\rc"), "a\nb\nc");
     });
 
     runner.add("code loader rejects missing, empty, binary, and large files", [] {
@@ -66,7 +66,7 @@ inline void registerTests(TestRunner& runner) {
 
         const std::string largePath = tempPath("large");
         writeFile(largePath,
-                  std::string(code_source::MAX_SOURCE_CHARS + 1, 'a'));
+                  std::string(text_format::MAX_TEXT_BYTES + 1, 'a'));
         const CodeLoadResult large = loadCodeSource(largePath);
         CHECK(!large.ok);
         CHECK(large.error.find("too large") != std::string::npos);

@@ -17,6 +17,9 @@ make
 ./keyrush -t 20s   # timed test with a live countdown
 ./keyrush 30 --punctuation --numbers
 ./keyrush main.go  # code test from a source file
+./keyrush --text "To be, or not to be."
+./keyrush 30 --words alpha,beta,gamma
+./keyrush 30 --words-file words.txt
 ./keyrush --help
 ```
 
@@ -25,6 +28,9 @@ make
 - `-t <seconds>`: timed mode, 1 to 300 seconds (`20` or `20s` works)
 - `-p`, `--punctuation`: add punctuation and sentence capitals
 - `-n`, `--numbers`: mix numbers into the text
+- `--text <string>`: type exact custom prose, sentences, or poems (untimed)
+- `--words <w1,w2,...>`: replace the generated word bank with custom words
+- `--words-file <path>`: load custom words from a file
 - `--seed <number>`: reproducible word sequence
 - `--code <file>`: source file code test (same as positional file arg)
 - `-h`, `--help`: show usage
@@ -53,6 +59,18 @@ make
 - Files must be valid UTF-8 text and under 4000 bytes after formatting; binary, empty, and malformed-UTF-8 files fail with a clear error
 - Completion is line/char based and shows the same telemetry rail and centered results card
 
+## Custom text and word banks
+
+- `--text "..."` types an exact text target in the normal word Spotlight Lane, good for sentences, quotes, and poems
+  - Spaces/tabs collapse to single spaces, line ends are trimmed, outer blank lines drop, and internal blank lines survive as extra Enter presses
+  - UTF-8 is supported; newlines are typed with `Enter` and shown as `↵` on the trailing cursor cell
+  - Untimed, max 4000 bytes after formatting; cannot combine with word count, `-t`, `-p`, `-n`, or a code file
+- `--words word1,word2,...` replaces the random word bank with a comma-separated custom list
+  - Works with word count, `-t`, punctuation, numbers, and `--seed`
+  - Entries cannot contain spaces; combine with `--text` or a code file is rejected
+- `--words-file path` loads the same word bank from a text file split on spaces, tabs, commas, or newlines
+  - Supports UTF-8 entries, rejects empty/binary/oversized files, and cannot combine with `--words`, `--text`, or a code file
+
 ## Results
 
 - **WPM:** correct characters divided by 5, per minute, timed from your first key
@@ -78,7 +96,7 @@ make test       # C++ unit tests
 make web-test   # web game logic tests (requires Node)
 ```
 
-C++ tests cover argument parsing, code source loading and normalization, code mode typing/indent assist, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, code line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, and game state logic.
+C++ tests cover argument parsing, code source loading and normalization, code mode typing/indent assist, custom text formatting and typing, custom word banks, stats math, word generation, UTF-8 input, escape sequence handling, word lane indexing, code line wrapping, render layout, and game state transitions. Web tests cover the static UI's generator, stats, word lane indexing, and game state logic.
 
 ## License
 

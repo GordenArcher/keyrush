@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // Bounds live beside the parser so validation and help text cannot drift.
 // 200 words keeps the text long enough to measure without crowding the screen;
@@ -25,6 +26,12 @@ struct Args {
     // Empty means generated word/timed mode. Non-empty names a source file
     // for code mode, either positional (`keyrush main.go`) or via --code.
     std::string codePath;
+    // --text holds an exact custom target; --words replaces the random word
+    // bank with a comma-separated list. They are mutually exclusive.
+    bool hasCustomText = false;
+    std::string customText;
+    std::vector<std::string> customWords;
+    std::string wordsFilePath;
 };
 
 struct ParseResult {
@@ -51,6 +58,34 @@ inline bool parseUint64(const std::string& raw, uint64_t& value) {
 
 // Builds the error result in one place so every validation branch in
 // parseArgs stays a single return statement.
+// Splits --words on commas and trims outer spaces around each entry. Words
+// cannot contain internal whitespace because word mode tokenizes on spaces and
+// newlines; allowing that would silently split one custom word into several.
+inline bool parseCustomWords(const std::string& raw,
+                             std::vector<std::string>& out) {
+    size_t start = 0;
+    if (raw.empty()) return false;
+    while (start <= raw.size()) {
+        size_t comma = raw.find(',', start);
+        if (comma == std::string::npos) comma = raw.size();
+        size_t left = start;
+        size_t right = comma;
+        while (left < right && (raw[left] == ' ' || raw[left] == '\t')) ++left;
+        while (right > left && (raw[right - 1] == ' ' || raw[right - 1] == '\t')) {
+            --right;
+        }
+        if (left == right) return false;
+        std::string word = raw.substr(left, right - left);
+        for (const char ch : word) {
+            if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') return false;
+        }
+        out.push_back(std::move(word));
+        if (comma == raw.size()) break;
+        start = comma + 1;
+    }
+    return !out.empty();
+}
+
 inline ParseResult fail(const std::string& message) {
     ParseResult result;
     result.ok = false;
@@ -123,6 +158,41 @@ inline ParseResult parseArgs(int argc, char** argv) {
             result.args.numbers = true;
             continue;
         }
+        if (arg == "--text") {
+            if (result.args.hasCustomText) {
+                return args_detail::fail("duplicate --text option");
+            }
+            if (i + 1 >= argc) {
+                return args_detail::fail("missing value for --text");
+            }
+            result.args.hasCustomText = true;
+            result.args.customText = argv[++i];
+            continue;
+        }
+        if (arg == "--words") {
+            if (!result.args.customWords.empty()) {
+                return args_detail::fail("duplicate --words option");
+            }
+            if (i + 1 >= argc) {
+                return args_detail::fail("missing value for --words");
+            }
+            if (!args_detail::parseCustomWords(argv[++i],
+                                              result.args.customWords)) {
+                return args_detail::fail(
+                    "invalid --words list (expected comma-separated non-empty words)");
+            }
+            continue;
+        }
+        if (arg == "--words-file") {
+            if (!result.args.wordsFilePath.empty()) {
+                return args_detail::fail("duplicate --words-file option");
+            }
+            if (i + 1 >= argc) {
+                return args_detail::fail("missing value for --words-file");
+            }
+            result.args.wordsFilePath = argv[++i];
+            continue;
+        }
         if (arg == "--seed") {
             if (result.args.hasSeed) return args_detail::fail("duplicate --seed option");
             if (i + 1 >= argc) return args_detail::fail("missing value for --seed");
@@ -171,6 +241,19 @@ inline ParseResult parseArgs(int argc, char** argv) {
     if (hasDuration && hasWordCount) {
         return args_detail::fail("cannot combine a word count with -t");
     }
+    if (!result.args.customWords.empty() &&
+        !result.args.wordsFilePath.empty()) {
+        return args_detail::fail("cannot combine --words and --words-file");
+    }
+    if (result.args.hasCustomText && !result.args.wordsFilePath.empty()) {
+        return args_detail::fail("cannot combine --text and --words-file");
+    }
+    if (!result.args.codePath.empty() &&
+        (result.args.hasCustomText || !result.args.customWords.empty() ||
+         !result.args.wordsFilePath.empty())) {
+        return args_detail::fail(
+            "cannot combine a code file with --text, --words, or --words-file");
+    }
     if (!result.args.codePath.empty()) {
         if (hasWordCount) {
             return args_detail::fail("cannot combine a word count with a code file");
@@ -181,6 +264,21 @@ inline ParseResult parseArgs(int argc, char** argv) {
         if (result.args.punctuation || result.args.numbers) {
             return args_detail::fail(
                 "punctuation and numbers options are not supported with a code file");
+        }
+    }
+    if (result.args.hasCustomText) {
+        if (!result.args.customWords.empty()) {
+            return args_detail::fail("cannot combine --text and --words");
+        }
+        if (hasWordCount) {
+            return args_detail::fail("cannot combine a word count with --text");
+        }
+        if (hasDuration) {
+            return args_detail::fail("timed mode is not supported with --text");
+        }
+        if (result.args.punctuation || result.args.numbers) {
+            return args_detail::fail(
+                "punctuation and numbers options are not supported with --text");
         }
     }
     return result;

@@ -17,8 +17,10 @@ constexpr int ACTIVE_TEXT_ROW = 3;
 // A pixel-font version was removed because half-block gaps and cell aspect made
 // it unreadable in real terminals; bold spaced text stays crisp in every font.
 // Spacing collapses automatically when the column is too narrow for 2n+1 cells.
+// Characters are full UTF-8 strings so custom prose and poems align with the
+// character-indexed typed entries.
 inline std::vector<std::string> buildActiveRows(
-    const std::string& text, const WordToken& token,
+    const std::vector<std::string>& chars, const WordToken& token,
     const std::vector<std::string>& typed, int centerWidth) {
     std::vector<std::string> rows(
         LANE_ROWS, std::string(static_cast<size_t>(centerWidth), ' '));
@@ -36,12 +38,11 @@ inline std::vector<std::string> buildActiveRows(
     appendSpaces(row, leftPad);
     for (size_t i = 0; i < charCount; ++i) {
         const size_t globalIndex = token.start + i;
-        const char expected = text[globalIndex];
+        const std::string& expected = chars[globalIndex];
         const char* fg = COLOR_MID;
         if (globalIndex < cursor) {
             const bool ok =
-                globalIndex < typed.size() && typed[globalIndex].size() == 1 &&
-                typed[globalIndex][0] == expected;
+                globalIndex < typed.size() && typed[globalIndex] == expected;
             // Keep the expected glyph visible and color it coral on a mistake;
             // replacing it with the typed glyph would hide which symbol the
             // player still needs to correct.
@@ -54,11 +55,13 @@ inline std::vector<std::string> buildActiveRows(
         row += COLOR_RESET;
         if (spaced) row += ' ';
     }
-    // Trailing cursor space mirrors the browser lane's caret on the separator
-    // cell after the last letter.
+    // The separator after a word can be a space or newline (custom poems);
+    // show the newline marker when Enter is the next expected key.
     if (cursor >= token.end) {
+        const std::string separator =
+            cursor < chars.size() && chars[cursor] == "\n" ? "\xe2\x86\xb5" : " ";
         row += COLOR_CURSOR;
-        row += ' ';
+        row += separator;
         row += COLOR_RESET;
     } else {
         row += ' ';

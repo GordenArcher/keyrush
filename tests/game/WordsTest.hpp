@@ -77,6 +77,26 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(picker.makeText(0), "");
     });
 
+    runner.add("word picker uses custom word bank", [] {
+        WordPicker first(7, TextOptions{}, {"alpha", "beta", "gamma"});
+        WordPicker second(7, TextOptions{}, {"alpha", "beta", "gamma"});
+        bool sawAlpha = false;
+        bool sawBeta = false;
+        for (int i = 0; i < 30; ++i) {
+            const std::string word = first.nextWord();
+            const std::string mirror = second.nextWord();
+            CHECK(word == "alpha" || word == "beta" || word == "gamma");
+            if (word == "alpha") sawAlpha = true;
+            if (word == "beta") sawBeta = true;
+            CHECK_EQ(word, mirror);
+        }
+        // Determinism also holds for full generated text from a custom bank.
+        first = WordPicker(7, TextOptions{}, {"alpha", "beta", "gamma"});
+        second = WordPicker(7, TextOptions{}, {"alpha", "beta", "gamma"});
+        CHECK_EQ(first.makeText(12), second.makeText(12));
+        CHECK(sawAlpha || sawBeta);
+    });
+
     runner.add("word picker punctuation mode adds marks and capitals", [] {
         WordPicker picker(42, TextOptions{true, false});
         const std::string text = picker.makeText(80);

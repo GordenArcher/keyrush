@@ -75,6 +75,11 @@ inline void registerTests(TestRunner& runner) {
 
         code.codeName = "this_is_a_very_long_source_file_name.cpp";
         CHECK_EQ(render::modeLabel(GameState(code)).size(), 24u);
+
+        GameConfig custom;
+        custom.custom = true;
+        custom.sourceText = "hello";
+        CHECK_EQ(render::modeLabel(GameState(custom)), "custom");
     });
 }
 

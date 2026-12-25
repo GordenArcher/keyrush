@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "game/words/TextOptions.hpp"
 
@@ -13,9 +14,12 @@ struct GameConfig {
     double durationSeconds = 0.0;
     TextOptions text;
     uint32_t seed = 0;
-    // Code mode uses sourceText verbatim instead of WordPicker output. The
-    // name is shown in the header so the player knows what file is loaded.
+    // Empty means the compiled word bank; non-empty replaces it for --words.
+    std::vector<std::string> customWords;
+    // Code and custom text modes use sourceText verbatim instead of WordPicker
+    // output. Code shows a filename in the header; custom shows "custom".
     bool code = false;
+    bool custom = false;
     std::string sourceText;
     std::string codeName;
 };

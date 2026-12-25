@@ -79,6 +79,54 @@ inline void registerTests(TestRunner& runner) {
         CHECK(!timed.args.punctuation);
     });
 
+    runner.add("args parses --text and --words", [] {
+        const ParseResult text = parse({"--text", "Hello, world!"});
+        CHECK(text.ok);
+        CHECK(text.args.hasCustomText);
+        CHECK_EQ(text.args.customText, "Hello, world!");
+
+        const ParseResult words =
+            parse({"--words", " alpha, beta ,gamma"});
+        CHECK(words.ok);
+        CHECK_EQ(words.args.customWords.size(), 3u);
+        CHECK_EQ(words.args.customWords[0], "alpha");
+        CHECK_EQ(words.args.customWords[1], "beta");
+        CHECK_EQ(words.args.customWords[2], "gamma");
+
+        const ParseResult combined = parse({"-t", "20s", "--words", "a,b", "-p"});
+        CHECK(combined.ok);
+        CHECK(combined.args.mode == Args::Mode::Timed);
+        CHECK(combined.args.punctuation);
+        CHECK_EQ(combined.args.customWords.size(), 2u);
+
+        const ParseResult fromFile =
+            parse({"30", "--words-file", "words.txt", "--seed", "4"});
+        CHECK(fromFile.ok);
+        CHECK_EQ(fromFile.args.wordCount, 30);
+        CHECK_EQ(fromFile.args.wordsFilePath, "words.txt");
+        CHECK_EQ(fromFile.args.seed, 4u);
+    });
+
+    runner.add("args validates and rejects conflicting custom flags", [] {
+        CHECK(!parse({"--text"}).ok);
+        CHECK(!parse({"--text", "a", "--text", "b"}).ok);
+        CHECK(!parse({"--words"}).ok);
+        CHECK(!parse({"--words", "a,b", "--words", "c"}).ok);
+        CHECK(!parse({"--words", "a,,b"}).ok);
+        CHECK(!parse({"--words", "two words,b"}).ok);
+        CHECK(!parse({"--text", "hello", "--words", "a,b"}).ok);
+        CHECK(!parse({"--text", "hello", "25"}).ok);
+        CHECK(!parse({"--text", "hello", "-t", "20s"}).ok);
+        CHECK(!parse({"--text", "hello", "-p"}).ok);
+        CHECK(!parse({"--text", "hello", "main.go"}).ok);
+        CHECK(!parse({"--words", "a,b", "main.go"}).ok);
+        CHECK(!parse({"--words-file"}).ok);
+        CHECK(!parse({"--words-file", "a.txt", "--words-file", "b.txt"}).ok);
+        CHECK(!parse({"--words", "a,b", "--words-file", "w.txt"}).ok);
+        CHECK(!parse({"--text", "hello", "--words-file", "w.txt"}).ok);
+        CHECK(!parse({"--words-file", "w.txt", "main.go"}).ok);
+    });
+
     runner.add("args accepts a seed", [] {
         const ParseResult result = parse({"--seed", "42"});
         CHECK(result.ok);

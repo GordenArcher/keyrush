@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game/state/GameState.hpp"
+#include "input/utf8/Utf8.hpp"
 #include "terminal/render/chrome/Header.hpp"
 #include "terminal/render/chrome/Hint.hpp"
 #include "terminal/render/frame/Frame.hpp"
@@ -27,12 +28,15 @@ inline void drawActive(std::string& out, const GameState& game,
                        const TerminalSize& size, GameState::TimePoint now,
                        const RenderOptions& options) {
     const LaneLayout lane = laneLayout(size.cols);
-    const std::vector<WordToken> tokens = splitWordTokens(game.text());
+    // Decode to codepoints once so word tokens, ghost preview, and hero glyph
+    // columns all align with GameState's typed character entries.
+    const std::vector<std::string> chars = utf8::splitChars(game.text());
+    const std::vector<WordToken> tokens = splitWordTokens(chars);
     const size_t activeIndex =
         findActiveWordIndex(tokens, game.typed().size());
     const bool hasNext = activeIndex + 1 < tokens.size();
     const std::string nextText =
-        hasNext ? tokenText(game.text(), tokens[activeIndex + 1]) : "";
+        hasNext ? tokenText(chars, tokens[activeIndex + 1]) : "";
 
     const std::vector<std::string> ghostRows =
         buildGhostRows(nextText, lane.ghostWidth);
@@ -41,8 +45,8 @@ inline void drawActive(std::string& out, const GameState& game,
     std::vector<std::string> centerRows(
         LANE_ROWS, std::string(static_cast<size_t>(lane.centerWidth), ' '));
     if (activeIndex < tokens.size()) {
-        centerRows = buildActiveRows(game.text(), tokens[activeIndex],
-                                     game.typed(), lane.centerWidth);
+        centerRows = buildActiveRows(chars, tokens[activeIndex], game.typed(),
+                                     lane.centerWidth);
     }
 
     const int contentRows = LANE_ROWS + SECTION_GAP_ROWS + PROGRESS_ROWS;

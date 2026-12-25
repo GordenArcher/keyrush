@@ -24,6 +24,7 @@ inline std::string modeLabel(const GameState& game) {
         if (base.size() <= MAX_CODE_LABEL) return base;
         return base.substr(0, MAX_CODE_LABEL - 3) + "...";
     }
+    if (game.custom()) return "custom";
     if (game.timed()) {
         return formatFixed(game.durationSeconds(), 0) + "s timed";
     }
@@ -39,7 +40,7 @@ inline std::string buildConfigSummary(const GameState& game,
                                       const RenderOptions& options,
                                       int& visibleWidth) {
     const std::string label = modeLabel(game);
-    if (game.code()) {
+    if (game.code() || game.custom()) {
         visibleWidth = static_cast<int>(label.size());
         return std::string(COLOR_MID) + label + COLOR_RESET;
     }

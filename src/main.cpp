@@ -6,6 +6,8 @@
 #include "cli/usage/Usage.hpp"
 #include "code/source/CodeSource.hpp"
 #include "game/state/GameState.hpp"
+#include "text/custom/CustomText.hpp"
+#include "text/words/WordListFile.hpp"
 #include "game/words/WordPicker.hpp"
 #include "input/keys/KeyReader.hpp"
 #include "terminal/raw-mode/RawMode.hpp"
@@ -68,6 +70,22 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    TextResult customLoad;
+    if (parsed.args.hasCustomText) {
+        customLoad = prepareCustomText(parsed.args.customText);
+        if (!customLoad.ok) {
+            std::cerr << "error: " << customLoad.error << "\n";
+            return 1;
+        }
+    }
+    WordListResult wordsLoad;
+    if (!parsed.args.wordsFilePath.empty()) {
+        wordsLoad = loadWordListFile(parsed.args.wordsFilePath);
+        if (!wordsLoad.ok) {
+            std::cerr << "error: " << wordsLoad.error << "\n";
+            return 1;
+        }
+    }
     // Raw mode and terminal size ioctl both need a real tty; refusing early
     // avoids garbled output when input is piped in.
     if (!isatty(STDIN_FILENO)) {
@@ -84,10 +102,18 @@ int main(int argc, char** argv) {
     // Default seed mixes device and clock randomness; --seed overrides it for
     // reproducible runs.
     config.seed = parsed.args.hasSeed ? parsed.args.seed : randomSeed();
+    if (!parsed.args.customWords.empty()) {
+        config.customWords = parsed.args.customWords;
+    } else if (!parsed.args.wordsFilePath.empty()) {
+        config.customWords = wordsLoad.words;
+    }
     if (!parsed.args.codePath.empty()) {
         config.code = true;
         config.sourceText = codeLoad.text;
         config.codeName = baseName(parsed.args.codePath);
+    } else if (parsed.args.hasCustomText) {
+        config.custom = true;
+        config.sourceText = customLoad.text;
     }
     GameState game(config);
 
@@ -141,9 +167,9 @@ int main(int argc, char** argv) {
                     dirty = true;
                 }
             } else if (event->kind == KeyKind::Tab) {
-                // In code mode Tab fills the rest of the current line's
-                // leading spaces; word mode ignores Tab until results.
-                if (game.code()) {
+                // In exact-text modes Tab fills the rest of the current line's
+                // leading spaces; generated word mode ignores Tab until results.
+                if (game.code() || game.custom()) {
                     game.fillIndentation(now);
                     dirty = true;
                 }
@@ -151,9 +177,9 @@ int main(int argc, char** argv) {
                 game.backspace();
                 dirty = true;
             } else if (event->kind == KeyKind::Enter) {
-                // Enter types a real newline in code mode and maps to the
-                // word separator in word mode.
-                game.typeChar(game.code() ? "\n" : " ", now);
+                // Enter types a real newline in code/custom text and maps to
+                // the word separator in generated word mode.
+                game.typeChar(game.code() || game.custom() ? "\n" : " ", now);
                 dirty = true;
             } else if (event->kind == KeyKind::Char) {
                 game.typeChar(event->text, now);

@@ -21,13 +21,14 @@ public:
     // arithmetic cannot use a floating-point duration directly, and converting
     // on every tick would risk rounding differences at the deadline.
     explicit GameState(const GameConfig& config)
-        : picker_(config.seed, config.text),
+        : picker_(config.seed, config.text, config.customWords),
           timed_(config.timed),
           wordCount_(config.wordCount),
           durationSeconds_(config.durationSeconds),
           timedDuration_(std::chrono::duration_cast<Clock::duration>(
               std::chrono::duration<double>(config.durationSeconds))),
           code_(config.code),
+          custom_(config.custom),
           sourceText_(config.sourceText),
           codeName_(config.codeName) {
         buildText();
@@ -86,7 +87,7 @@ public:
     // is still inside leading whitespace; mid-line Tab stays a no-op so it
     // cannot silently insert spaces where the source expects code.
     void fillIndentation(TimePoint now) {
-        if (finished_ || !code_) return;
+        if (finished_ || !fixedText()) return;
         const size_t cursor = typed_.size();
         if (cursor >= charCount()) return;
 
@@ -138,6 +139,7 @@ public:
     bool started() const { return started_; }
     bool timed() const { return timed_; }
     bool code() const { return code_; }
+    bool custom() const { return custom_; }
     const std::string& codeName() const { return codeName_; }
     int wordCount() const { return wordCount_; }
     double durationSeconds() const { return durationSeconds_; }
@@ -148,10 +150,10 @@ public:
     // Word mode is ASCII so byte count equals character count; code mode
     // counts UTF-8 codepoints because each typed entry is one full sequence.
     size_t charCount() const {
-        return code_ ? codeCharStarts_.size() - 1 : text_.size();
+        return fixedText() ? codeCharStarts_.size() - 1 : text_.size();
     }
     int correctChars() const {
-        if (!code_) return stats::countCorrect(text_, typed_);
+        if (!fixedText()) return stats::countCorrect(text_, typed_);
         const size_t limit = std::min(typed_.size(), charCount());
         int correct = 0;
         for (size_t i = 0; i < limit; ++i) {
@@ -206,6 +208,7 @@ private:
     double durationSeconds_ = 0.0;
     Clock::duration timedDuration_{};
     bool code_ = false;
+    bool custom_ = false;
     std::string sourceText_;
     std::string codeName_;
     // Byte offsets of each UTF-8 character in text_, plus a sentinel end offset.
@@ -224,17 +227,20 @@ private:
     // Timed runs start with a larger block than word runs because the target
     // is time, not word count. Extension handles long durations on demand
     // without precomputing a giant text for short runs.
+    bool fixedText() const { return code_ || custom_; }
+
     std::string expectedAt(size_t index) const {
-        if (!code_) return std::string(1, text_[index]);
+        if (!fixedText()) return std::string(1, text_[index]);
         const size_t start = codeCharStarts_[index];
         const size_t end = codeCharStarts_[index + 1];
         return text_.substr(start, end - start);
     }
 
     void buildText() {
-        if (code_) {
-            // Code mode reuses the already-normalized source verbatim; retry
-            // needs the same characters rather than a fresh random stream.
+        if (fixedText()) {
+            // Code and custom text modes reuse the already-normalized text
+            // verbatim; retry needs the same characters rather than a fresh
+            // random stream.
             text_ = sourceText_;
             codeCharStarts_.clear();
             size_t offset = 0;
