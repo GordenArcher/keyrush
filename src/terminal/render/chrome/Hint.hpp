@@ -14,8 +14,8 @@ namespace render {
 // Fixed visible widths of the full and short hint variants. Keeping them as
 // constants makes the lane-width checks below readable and catches accidental
 // text edits that would overflow the centered hint row.
-constexpr int FULL_HINT_MIN_WIDTH = 38;
-constexpr int SHORT_HINT_MIN_WIDTH = 22;
+constexpr int FULL_HINT_MIN_WIDTH = 39;
+constexpr int SHORT_HINT_MIN_WIDTH = 23;
 
 // Centers itself via the caller's padding calculation. Narrow terminals get a
 // cut-down hint that still exposes the primary mode-specific key and quit.
@@ -43,7 +43,11 @@ inline std::string buildHint(int laneWidth, bool codeMode, int& visibleWidth) {
                  static_cast<int>(label.size());
     };
 
-    appendPart("tab", codeMode ? "indent" : "restart", true);
+    if (codeMode) {
+        appendPart("enter", "indent", true);
+    } else {
+        appendPart("tab", "restart", true);
+    }
     if (full) appendPart("backspace", "fix", false);
     appendPart("esc", "quit", false);
     visibleWidth = width;

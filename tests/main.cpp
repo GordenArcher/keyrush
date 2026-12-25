@@ -4,6 +4,7 @@
 #include "code/CodeGameTest.hpp"
 #include "code/CodeSourceTest.hpp"
 #include "code/CustomTextTest.hpp"
+#include "code/progress/CodeProgressTest.hpp"
 #include "game/GameStateTest.hpp"
 #include "game/StatsTest.hpp"
 #include "game/WordsTest.hpp"
@@ -23,6 +24,7 @@ int main() {
     code_source_test::registerTests(runner);
     code_game_test::registerTests(runner);
     custom_text_test::registerTests(runner);
+    code_progress_test::registerTests(runner);
     registerStatsTests(runner);
     registerUtf8Tests(runner);
     key_reader_test::registerTests(runner);

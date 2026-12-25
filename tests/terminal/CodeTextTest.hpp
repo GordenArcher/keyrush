@@ -6,7 +6,7 @@
 #include "harness/TestRunner.hpp"
 #include "input/utf8/Utf8.hpp"
 #include "terminal/render/code/CodeLines.hpp"
-#include "terminal/render/code/CodeWrapping.hpp"
+#include "terminal/render/code/CodeWindow.hpp"
 
 namespace code_text_test {
 
@@ -43,62 +43,44 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(render::digitsForLineCount(100), 3);
     });
 
-    runner.add("code rows wrap and reserve a cell for the newline marker", [] {
-        const std::vector<std::string> chars =
-            utf8::splitChars("abcdefgh\nxy");
-        const std::vector<render::CodeLine> lines =
-            render::splitCodeLines(chars);
-        const std::vector<render::CodeRow> rows =
-            render::buildCodeRows(chars, lines, 4);
-        // Line 0 needs newline space, so width 4 wraps at 3 content chars.
-        CHECK_EQ(rows.size(), 4u);
-        CHECK_EQ(rows[0].start, 0u);
-        CHECK_EQ(rows[0].end, 3u);
-        CHECK_EQ(rows[0].newlineIndex, render::NO_NEWLINE);
-        CHECK_EQ(rows[1].start, 3u);
-        CHECK_EQ(rows[1].end, 6u);
-        CHECK(rows[1].continuation);
-        CHECK_EQ(rows[2].start, 6u);
-        CHECK_EQ(rows[2].end, 8u);
-        CHECK_EQ(rows[2].newlineIndex, 8u);
-        CHECK(rows[2].continuation);
-        // Last line has no newline, so it can use the full width.
-        CHECK_EQ(rows[3].start, 9u);
-        CHECK_EQ(rows[3].end, 11u);
-        CHECK(!rows[3].continuation);
-        CHECK_EQ(rows[3].newlineIndex, render::NO_NEWLINE);
+    runner.add("code viewport scrolls vertically around active line", [] {
+        // Short file shows all lines from the top.
+        const render::CodeViewport shortView =
+            render::codeViewport(3, 0, 10);
+        CHECK_EQ(shortView.startLine, 0);
+        CHECK_EQ(shortView.visibleLines, 3);
+
+        // Long file keeps active line near the middle and clamps at ends.
+        const render::CodeViewport middle =
+            render::codeViewport(40, 20, 10);
+        CHECK_EQ(middle.visibleLines, 10);
+        CHECK_EQ(middle.startLine, 15);
+        const render::CodeViewport bottom =
+            render::codeViewport(40, 39, 10);
+        CHECK_EQ(bottom.startLine, 30);
+        const render::CodeViewport top = render::codeViewport(40, 0, 10);
+        CHECK_EQ(top.startLine, 0);
+
+        // Visible lines never exceed the screen budget.
+        const render::CodeViewport tiny =
+            render::codeViewport(40, 20, 4);
+        CHECK_EQ(tiny.visibleLines, 4);
     });
 
-    runner.add("code active row follows cursor through wraps and newlines", [] {
-        const std::vector<std::string> chars =
-            utf8::splitChars("abcdefgh\nxy");
-        const std::vector<render::CodeRow> rows = render::buildCodeRows(
-            chars, render::splitCodeLines(chars), 4);
-        CHECK_EQ(render::findActiveCodeRow(rows, 0), 0u);
-        CHECK_EQ(render::findActiveCodeRow(rows, 2), 0u);
-        CHECK_EQ(render::findActiveCodeRow(rows, 3), 1u);
-        // Cursor on the newline stays on the line's final visual row.
-        CHECK_EQ(render::findActiveCodeRow(rows, 8), 2u);
-        CHECK_EQ(render::findActiveCodeRow(rows, 9), 3u);
-        CHECK_EQ(render::findActiveCodeRow(rows, 11), 3u);
-    });
-
-    runner.add("code wrapping handles empty lines and utf8 chars", [] {
-        const std::vector<std::string> chars = utf8::splitChars("\n");
-        const std::vector<render::CodeRow> rows = render::buildCodeRows(
-            chars, render::splitCodeLines(chars), 5);
-        CHECK_EQ(rows.size(), 1u);
-        CHECK_EQ(rows[0].start, 0u);
-        CHECK_EQ(rows[0].end, 0u);
-        CHECK_EQ(rows[0].newlineIndex, 0u);
-
-        // Each UTF-8 codepoint occupies one wrapping slot, not its byte count.
-        const std::vector<std::string> unicode = utf8::splitChars("ab\xc2\xb7" "cd");
-        CHECK_EQ(unicode.size(), 5u);
-        const std::vector<render::CodeRow> wrapped = render::buildCodeRows(
-            unicode, render::splitCodeLines(unicode), 5);
-        CHECK_EQ(wrapped.size(), 1u);
-        CHECK_EQ(wrapped[0].end, 5u);
+    runner.add("code long lines scroll horizontally around cursor", [] {
+        // Fits without scrolling.
+        CHECK_EQ(render::codeHorizontalOffset(10, 5, 12), 0);
+        // Cursor still inside initial window.
+        CHECK_EQ(render::codeHorizontalOffset(30, 4, 10), 0);
+        // Cursor at last visible cell before scrolling starts.
+        CHECK_EQ(render::codeHorizontalOffset(30, 9, 10), 0);
+        // Cursor just past the window scrolls one column to keep it visible.
+        CHECK_EQ(render::codeHorizontalOffset(30, 10, 10), 1);
+        CHECK_EQ(render::codeHorizontalOffset(30, 20, 10), 11);
+        // Cursor on the trailing newline marker scrolls to line end.
+        CHECK_EQ(render::codeHorizontalOffset(30, 30, 10), 20);
+        // Cursor index equal to line length means newline cell.
+        CHECK_EQ(render::codeHorizontalOffset(30, 30, 5), 25);
     });
 }
 

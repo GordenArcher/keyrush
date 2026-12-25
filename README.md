@@ -56,7 +56,9 @@ Terminal/CLI walkthrough with exact commands and sample inputs: [examples/](exam
 
 - Tabs expand to 4-column tab stops; trailing spaces and outer blank lines are trimmed
 - Spaces are shown as `·`, newlines as `↵`, and line numbers sit in a gutter
-- `Enter` types a newline; `Tab` fills the remaining leading indentation on the current line
+- File line breaks are preserved as written; long active lines scroll horizontally and the viewport scrolls vertically as you type
+- `Enter` types a newline and automatically fills the next line's leading indentation so the cursor lands on the first real character; `Tab` still fills indentation manually if needed
+- Progress is saved per file under `$XDG_STATE_HOME/keyrush` (or `~/.local/state/keyrush`, override with `KEYRUSH_STATE_DIR`), so rerunning the same file resumes where you left off; finishing, retrying, or editing the file clears stale saves
 - Code mode is untimed and works with non-numeric file paths or `--code <file>`
 - Files must be valid UTF-8 text and under 4000 bytes after formatting; binary, empty, and malformed-UTF-8 files fail with a clear error
 - Completion is line/char based and shows the same telemetry rail and centered results card

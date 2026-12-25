@@ -4,6 +4,7 @@
 
 #include "cli/args/Args.hpp"
 #include "cli/usage/Usage.hpp"
+#include "code/progress/CodeProgressStore.hpp"
 #include "code/source/CodeSource.hpp"
 #include "game/state/GameState.hpp"
 #include "text/custom/CustomText.hpp"
@@ -117,6 +118,29 @@ int main(int argc, char** argv) {
     }
     GameState game(config);
 
+    // Long files can be finished across sessions. Restore only a valid saved
+    // cursor that belongs to the current file content; stale saves are cleared.
+    if (config.code) {
+        const CodeProgress saved = code_progress::loadCodeProgress(
+            parsed.args.codePath, config.sourceText);
+        if (saved.found && saved.cursor > 0 &&
+            saved.cursor < game.charCount()) {
+            game.restoreProgress(saved.cursor);
+        } else if (saved.found) {
+            code_progress::clearCodeProgress(parsed.args.codePath);
+        }
+    }
+    const auto saveCodePlace = [&]() {
+        if (!config.code) return;
+        if (game.finished() || game.typed().empty()) {
+            code_progress::clearCodeProgress(parsed.args.codePath);
+        } else {
+            code_progress::saveCodeProgress(parsed.args.codePath,
+                                            config.sourceText,
+                                            game.typed().size());
+        }
+    };
+
     // Presentation state only; option badges mirror CLI flags and never
     // restart the test or touch scoring.
     render::RenderOptions renderOptions;
@@ -177,14 +201,21 @@ int main(int argc, char** argv) {
                 game.backspace();
                 dirty = true;
             } else if (event->kind == KeyKind::Enter) {
-                // Enter types a real newline in code/custom text and maps to
-                // the word separator in generated word mode.
-                game.typeChar(game.code() || game.custom() ? "\n" : " ", now);
+                // Code/custom text types a real newline and auto-fills the next
+                // line's indentation; generated word mode maps Enter to space.
+                if (game.code() || game.custom()) {
+                    game.enterNewline(now);
+                } else {
+                    game.typeChar(" ", now);
+                }
                 dirty = true;
             } else if (event->kind == KeyKind::Char) {
                 game.typeChar(event->text, now);
                 dirty = true;
             }
+            // Persist code cursor after every handled key so quitting or a
+            // terminal drop keeps the current place.
+            if (config.code) saveCodePlace();
         }
 
         // The countdown and live WPM only move while a timed test is running.

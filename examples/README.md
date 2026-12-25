@@ -111,16 +111,31 @@ What happens:
 - Newlines render as `↵` at the end of each line.
 - The active line is bright, surrounding lines are dim, and the next character
   is amber.
+- File line breaks are preserved as written; long lines are not soft-wrapped.
+  The active line scrolls horizontally around the cursor and the viewport
+  scrolls vertically as you move through the file.
 - The bottom progress bar includes the current line / total lines.
 
 What to type:
 
 - Type the code exactly, including `:=`, `{`, `}`, `[]`, `:=`, and quotes.
-- Press `Enter` when you reach `↵` to type a newline.
-- On indented lines press `Tab` at the start of the line; it fills the remaining
-  leading spaces in one go. Mid-line `Tab` does nothing.
+- Press `Enter` when you reach `↵` to type a newline. On indented lines the
+  spaces are filled automatically after the newline, so the cursor jumps to the
+  first real character of the next line.
+- `Tab` still fills the remaining leading indentation manually if needed.
+  Mid-line `Tab` does nothing.
 - `Backspace` fixes the last key; mistakes still count against accuracy.
 - Finish the file to reach results; `R` or `Tab` retries with the same file.
+
+Leaving and resuming a long file:
+
+- Your place is saved automatically per file under
+  `~/.local/state/keyrush` (override with `KEYRUSH_STATE_DIR`).
+- Press `Esc` to quit mid-file, then run the same command again: the file opens
+  at the saved cursor with earlier lines completed and session WPM starting
+  fresh.
+- Finishing or retrying clears the saved place; editing the file invalidates a
+  stale save automatically.
 
 Rules to know:
 
@@ -224,8 +239,8 @@ numbers, and seeds.
 | --- | --- |
 | Type | Type the highlighted target |
 | `Space` / `Enter` | Advance after a word in word/custom-text mode |
-| `Enter` | Type a newline in code/custom-text mode |
-| `Tab` | Fill leading indentation in code/custom-text mode; retry on results |
+| `Enter` | Type a newline and auto-fill next-line indentation in code/custom-text mode |
+| `Tab` | Fill leading indentation manually in code/custom-text mode; retry on results |
 | `Backspace` | Fix the last key (still costs accuracy) |
 | `R` / `Tab` | Retry from the results screen |
 | `Esc` / `Ctrl+C` | Quit |

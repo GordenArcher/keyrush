@@ -10,7 +10,7 @@
 #include "terminal/render/chrome/Hint.hpp"
 #include "terminal/render/code/CodeLines.hpp"
 #include "terminal/render/code/CodeRowRenderer.hpp"
-#include "terminal/render/code/CodeWrapping.hpp"
+#include "terminal/render/code/CodeWindow.hpp"
 #include "terminal/render/frame/Frame.hpp"
 #include "terminal/render/layout/LaneLayout.hpp"
 #include "terminal/render/options/RenderOptions.hpp"
@@ -22,10 +22,11 @@ namespace render {
 
 constexpr int CODE_MAX_VISIBLE_ROWS = 10;
 
-// Code mode Spotlight Lane: the left ghost and hero word are replaced by a
-// code viewport spanning both columns, while the telemetry rail stays on the
-// right and the progress/hint rows keep the same anchor logic as word mode.
-// The viewport follows the active visual row so long files scroll naturally.
+// Code mode Spotlight Lane: the left ghost and hero word are replaced by a code
+// viewport spanning both columns, while the telemetry rail stays on the right
+// and the progress/hint rows keep the same anchor logic as word mode. Physical
+// file lines stay unwrapped; the viewport scrolls vertically as the active line
+// moves and long active lines scroll horizontally around the cursor.
 inline void drawCode(std::string& out, const GameState& game,
                      const TerminalSize& size, GameState::TimePoint now,
                      const RenderOptions& options) {
@@ -39,35 +40,27 @@ inline void drawCode(std::string& out, const GameState& game,
     const std::vector<CodeLine> lines = splitCodeLines(chars);
     const int totalLines = std::max(1, static_cast<int>(lines.size()));
     const int digits = digitsForLineCount(lines.size());
-    const int gutterWidth = digits + 3;
-    const int contentWidth = std::max(1, codePaneWidth - gutterWidth);
-    const std::vector<CodeRow> rows =
-        buildCodeRows(chars, lines, contentWidth);
 
     const size_t cursor = game.typed().size();
     const size_t cursorLine = findCursorLine(lines, cursor);
-    const size_t activeRow = findActiveCodeRow(rows, cursor);
 
     const int fixedRows = TOP_BRAND_ROWS + BOTTOM_HINT_ROWS +
                           SECTION_GAP_ROWS + PROGRESS_ROWS;
     const int maxByScreen = std::max(1, size.rows - fixedRows);
     const int maxVisible = std::min(CODE_MAX_VISIBLE_ROWS, maxByScreen);
-    const int visibleRows =
-        std::max(1, std::min(static_cast<int>(rows.size()), maxVisible));
-    const int maxStart =
-        std::max(0, static_cast<int>(rows.size()) - visibleRows);
-    // Keep the active row near the vertical middle so upcoming code gives
-    // context ahead of the cursor instead of leaving a mostly empty viewport.
-    const int startRow = std::clamp(
-        static_cast<int>(activeRow) - visibleRows / 2, 0, maxStart);
+    const CodeViewport viewport =
+        codeViewport(lines.size(), cursorLine, maxVisible);
+    const int visibleRows = viewport.visibleLines;
 
     std::vector<std::string> codeRows;
     codeRows.reserve(static_cast<size_t>(visibleRows));
     for (int i = 0; i < visibleRows; ++i) {
-        const CodeRow& row = rows[static_cast<size_t>(startRow + i)];
-        const bool activeLine = row.lineIndex == cursorLine;
-        codeRows.push_back(buildCodeRow(chars, row, activeLine, game.typed(),
-                                        cursor, codePaneWidth, digits));
+        const size_t lineIndex =
+            static_cast<size_t>(viewport.startLine + i);
+        const bool activeLine = lineIndex == cursorLine;
+        codeRows.push_back(buildCodeLineRow(chars, lines[lineIndex], lineIndex,
+                                            activeLine, game.typed(), cursor,
+                                            codePaneWidth, digits));
     }
 
     const std::vector<std::string> telemetryRows =

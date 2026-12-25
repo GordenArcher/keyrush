@@ -82,10 +82,47 @@ public:
         typed_.pop_back();
     }
 
-    // Tab indent assist for code mode: fills every remaining expected space in
-    // the current line's leading indentation. It only fires while the cursor
-    // is still inside leading whitespace; mid-line Tab stays a no-op so it
-    // cannot silently insert spaces where the source expects code.
+    // Enter in exact-text modes. When Enter matches an expected newline, the
+    // next line's leading spaces are filled automatically so the cursor lands
+    // on the first real character and the player never has to type indentation
+    // by hand. A wrong Enter mid-line stays a normal mistake and does nothing
+    // extra.
+    void enterNewline(TimePoint now) {
+        if (finished_) return;
+        const size_t index = typed_.size();
+        const bool expectsNewline =
+            index < charCount() && expectedAt(index) == "\n";
+        typeChar("\n", now);
+        if (expectsNewline && !finished_ && fixedText()) {
+            fillIndentation(now);
+        }
+    }
+
+    // Restores a saved cursor position from a previous session by treating the
+    // prefix before it as already completed. Restored characters stay in
+    // typed_ for rendering/progress, but only characters typed in this session
+    // count toward keys, mistakes, and WPM.
+    void restoreProgress(size_t cursor) {
+        if (!fixedText() || finished_) return;
+        cursor = std::min(cursor, charCount());
+        typed_.clear();
+        typed_.reserve(cursor);
+        for (size_t i = 0; i < cursor; ++i) {
+            typed_.push_back(expectedAt(i));
+        }
+        restoredPrefix_ = cursor;
+        keys_ = 0;
+        mistakes_ = 0;
+        started_ = false;
+        finished_ = false;
+        startTime_ = TimePoint{};
+        finishTime_ = TimePoint{};
+    }
+
+    // Indent fill for code/custom modes: fills every remaining expected space
+    // in the current line's leading indentation. Called automatically after a
+    // correct Enter newline and still available for Tab when the cursor is at
+    // an indentation start; mid-line Tab stays a no-op.
     void fillIndentation(TimePoint now) {
         if (finished_ || !fixedText()) return;
         const size_t cursor = typed_.size();
@@ -124,6 +161,7 @@ public:
     // times are cleared so elapsed stays zero until the next first key.
     void restart() {
         typed_.clear();
+        restoredPrefix_ = 0;
         keys_ = 0;
         mistakes_ = 0;
         started_ = false;
@@ -155,8 +193,11 @@ public:
     int correctChars() const {
         if (!fixedText()) return stats::countCorrect(text_, typed_);
         const size_t limit = std::min(typed_.size(), charCount());
+        // Restored prefix characters were earned in earlier sessions, so live
+        // WPM and the final results count only this session's typing.
+        const size_t start = std::min(restoredPrefix_, limit);
         int correct = 0;
-        for (size_t i = 0; i < limit; ++i) {
+        for (size_t i = start; i < limit; ++i) {
             if (typed_[i] == expectedAt(i)) ++correct;
         }
         return correct;
@@ -214,6 +255,7 @@ private:
     // Byte offsets of each UTF-8 character in text_, plus a sentinel end offset.
     // Empty in word mode where text_ is ASCII and byte indexes are enough.
     std::vector<size_t> codeCharStarts_;
+    size_t restoredPrefix_ = 0;
 
     std::string text_;
     std::vector<std::string> typed_;

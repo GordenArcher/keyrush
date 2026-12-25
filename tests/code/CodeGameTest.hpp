@@ -70,6 +70,54 @@ inline void registerTests(TestRunner& runner) {
         CHECK_EQ(game.accuracy(), 75.0);
     });
 
+    runner.add("code enter newline auto-fills next line indentation", [] {
+        const std::string source = "if (x) {\n    y();\n    z();\n}";
+        GameState game(codeConfig(source));
+        const TimePoint now = baseTime();
+        typeExact(game, "if (x) {", now);
+        const size_t beforeEnter = game.typed().size();
+        game.enterNewline(now);
+        // Cursor landed after the newline and the 4-space indent.
+        CHECK_EQ(game.typed().size(), beforeEnter + 5u);
+        CHECK_EQ(game.text()[game.typed().size()], 'y');
+        CHECK_EQ(game.keys(), static_cast<int>(game.typed().size()));
+        CHECK_EQ(game.mistakes(), 0);
+
+        typeExact(game, "y();", now);
+        game.enterNewline(now);
+        CHECK_EQ(game.text()[game.typed().size()], 'z');
+    });
+
+    runner.add("code enter newline on blank/zero indent does not invent spaces", [] {
+        GameState game(codeConfig("a\nb\n  c"));
+        const TimePoint now = baseTime();
+        game.typeChar("a", now);
+        const size_t before = game.typed().size();
+        game.enterNewline(now);
+        CHECK_EQ(game.typed().size(), before + 1u);
+        game.typeChar("b", now);
+        game.enterNewline(now);
+        CHECK_EQ(game.typed().size(), before + 1u + 1u + 1u + 2u);
+    });
+
+    runner.add("code restore progress fills prefix and resets session stats", [] {
+        GameState game(codeConfig("ab\ncd"));
+        const TimePoint now = baseTime();
+        game.restoreProgress(3);
+        CHECK_EQ(game.typed().size(), 3u);
+        CHECK(!game.started());
+        CHECK_EQ(game.keys(), 0);
+        CHECK_EQ(game.mistakes(), 0);
+        CHECK_EQ(game.correctChars(), 0);
+        // Continue from restored prefix: new chars count this session.
+        game.typeChar("c", now);
+        CHECK_EQ(game.keys(), 1);
+        CHECK_EQ(game.correctChars(), 1);
+        game.typeChar("d", now);
+        CHECK(game.finished());
+        CHECK_EQ(game.elapsedSeconds(now), 0.0);
+    });
+
     runner.add("code tab fills leading indentation and ignores mid-line", [] {
         const std::string source = "void f() {\n    int x;\n}";
         GameState game(codeConfig(source));

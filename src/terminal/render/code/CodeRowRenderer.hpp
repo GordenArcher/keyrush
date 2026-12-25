@@ -4,7 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "terminal/render/code/CodeWrapping.hpp"
+#include "terminal/render/code/CodeLines.hpp"
+#include "terminal/render/code/CodeWindow.hpp"
 #include "terminal/render/frame/Frame.hpp"
 #include "terminal/render/paint/Palette.hpp"
 
@@ -21,31 +22,42 @@ inline std::string codeExpectedGlyph(const std::string& ch) {
     return ch;
 }
 
-// Renders one visual code row with gutter, line number, active-line focus, and
-// per-character typing states. paneWidth is the exact visible width including
-// gutter so the caller can concatenate columns without measuring ANSI bytes.
-// Characters are compared as full UTF-8 strings so non-ASCII source glyphs
-// count as one cell state just like ASCII symbols.
-inline std::string buildCodeRow(const std::vector<std::string>& chars,
-                                const CodeRow& row, bool activeLine,
-                                const std::vector<std::string>& typed,
-                                size_t cursor, int paneWidth, int digits) {
+// Renders one physical source line with gutter, line number, active-line focus,
+// and per-character typing states. Long lines are intentionally not wrapped:
+// the active line scrolls horizontally around the cursor using
+// codeHorizontalOffset so file line breaks stay exactly as written. paneWidth is
+// the exact visible width including gutter so callers can concatenate columns
+// without measuring ANSI bytes.
+inline std::string buildCodeLineRow(const std::vector<std::string>& chars,
+                                    const CodeLine& line, size_t lineIndex,
+                                    bool activeLine,
+                                    const std::vector<std::string>& typed,
+                                    size_t cursor, int paneWidth, int digits) {
     const int gutterWidth = digits + 3;
     std::string out;
-    if (!row.continuation) {
-        const std::string number = std::to_string(row.lineIndex + 1);
-        appendSpaces(out, digits - static_cast<int>(number.size()));
-        out += activeLine ? COLOR_ACCENT_BOLD : COLOR_DIM;
-        out += number;
-        out += COLOR_RESET;
-    } else {
-        appendSpaces(out, digits);
-    }
+    const std::string number = std::to_string(lineIndex + 1);
+    appendSpaces(out, digits - static_cast<int>(number.size()));
+    out += activeLine ? COLOR_ACCENT_BOLD : COLOR_DIM;
+    out += number;
+    out += COLOR_RESET;
     out += ' ';
     out += COLOR_DIM;
     out += "\xe2\x94\x82";
     out += COLOR_RESET;
     out += ' ';
+
+    const bool hasNewline =
+        line.end < chars.size() && chars[line.end] == "\n";
+    const int availableWidth = std::max(1, paneWidth - gutterWidth);
+    const int contentCapacity =
+        std::max(1, availableWidth - (hasNewline ? 1 : 0));
+    const size_t lineLength = line.end - line.start;
+    const size_t cursorColumn =
+        cursor >= line.start ? cursor - line.start : 0;
+    const int offset =
+        activeLine ? codeHorizontalOffset(lineLength, cursorColumn,
+                                          contentCapacity)
+                   : 0;
 
     int cellsUsed = 0;
     const auto appendTypedCell = [&](size_t index) {
@@ -74,14 +86,27 @@ inline std::string buildCodeRow(const std::vector<std::string>& chars,
         ++cellsUsed;
     };
 
-    for (size_t i = row.start; i < row.end; ++i) {
+    const size_t windowStart =
+        line.start + std::min(lineLength, static_cast<size_t>(offset));
+    const size_t windowEnd = std::min(
+        line.end, windowStart + static_cast<size_t>(contentCapacity));
+    for (size_t i = windowStart; i < windowEnd; ++i) {
         appendTypedCell(i);
     }
-    if (row.newlineIndex != NO_NEWLINE) {
-        appendTypedCell(row.newlineIndex);
+    if (hasNewline) {
+        appendTypedCell(line.end);
+    } else if (lineLength > static_cast<size_t>(contentCapacity)) {
+        // Keep a clipped indicator when an inactive long line has more text
+        // past the right edge; active lines scroll instead.
+        if (cellsUsed < contentCapacity) {
+            out += COLOR_DIM;
+            out += "\xe2\x80\xa6";
+            out += COLOR_RESET;
+            ++cellsUsed;
+        }
     }
 
-    const int contentWidth = std::max(1, paneWidth - gutterWidth);
+    const int contentWidth = availableWidth;
     appendSpaces(out, contentWidth - cellsUsed);
     return out;
 }

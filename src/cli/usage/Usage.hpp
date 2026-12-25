@@ -29,7 +29,7 @@ constexpr const char* USAGE_TEXT =
     "keys:\n"
     "  type                      type the highlighted text\n"
     "  backspace                 fix a mistake (still costs accuracy)\n"
-    "  enter                     type a newline in code mode\n"
-    "  tab                       fill indentation in code mode\n"
+    "  enter                     newline + auto-indent in code mode\n"
+    "  tab                       fill indentation in code mode if needed\n"
     "  r / tab                   retry after finishing\n"
     "  esc / ctrl+c              quit\n";
