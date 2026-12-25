@@ -172,9 +172,9 @@ export class FocusView {
       const expected = token.text[i];
       if (globalIndex < cursor) {
         const ok = this.typed[globalIndex] === expected;
-        // Show the actual typed glyph on error so the wrong key is visible
-        // immediately, matching terminal behaviour; backspace restores expected.
-        letterEl.textContent = ok ? expected : this.typed[globalIndex];
+        // Keep the expected glyph visible and color it coral on a mistake;
+        // replacing it with the typed glyph would hide the target character.
+        letterEl.textContent = expected;
         letterEl.classList.toggle("correct", ok);
         letterEl.classList.toggle("incorrect", !ok);
       } else {

@@ -21,12 +21,6 @@ inline std::string codeExpectedGlyph(const std::string& ch) {
     return ch;
 }
 
-inline std::string codeTypedGlyph(const std::string& typedChar) {
-    if (typedChar == " ") return CODE_SPACE_GLYPH;
-    if (typedChar == "\n") return CODE_NEWLINE_GLYPH;
-    return typedChar;
-}
-
 // Renders one visual code row with gutter, line number, active-line focus, and
 // per-character typing states. paneWidth is the exact visible width including
 // gutter so the caller can concatenate columns without measuring ANSI bytes.
@@ -61,11 +55,12 @@ inline std::string buildCodeRow(const std::vector<std::string>& chars,
             const bool ok = haveTyped && typed[index] == chars[index];
             if (ok) {
                 out += activeLine ? COLOR_TEXT_BOLD : COLOR_TEXT;
-                out += expectedGlyph;
             } else {
+                // Keep the expected symbol on screen in coral so code targets
+                // like braces and operators stay visible while fixing them.
                 out += COLOR_ERROR_BOLD;
-                out += haveTyped ? codeTypedGlyph(typed[index]) : expectedGlyph;
             }
+            out += expectedGlyph;
             out += COLOR_RESET;
         } else if (index == cursor) {
             out += COLOR_CURSOR;

@@ -37,25 +37,20 @@ inline std::vector<std::string> buildActiveRows(
     for (size_t i = 0; i < charCount; ++i) {
         const size_t globalIndex = token.start + i;
         const char expected = text[globalIndex];
-        std::string glyph(1, expected);
         const char* fg = COLOR_MID;
         if (globalIndex < cursor) {
             const bool ok =
                 globalIndex < typed.size() && typed[globalIndex].size() == 1 &&
                 typed[globalIndex][0] == expected;
-            if (ok) {
-                fg = COLOR_TEXT_BOLD;
-            } else {
-                // Show the actual typed glyph in coral so a wrong key is
-                // visible immediately; backspace restores the expected glyph.
-                fg = COLOR_ERROR_BOLD;
-                if (globalIndex < typed.size()) glyph = typed[globalIndex];
-            }
+            // Keep the expected glyph visible and color it coral on a mistake;
+            // replacing it with the typed glyph would hide which symbol the
+            // player still needs to correct.
+            fg = ok ? COLOR_TEXT_BOLD : COLOR_ERROR_BOLD;
         } else if (globalIndex == cursor) {
             fg = COLOR_CURSOR;
         }
         row += fg;
-        row += glyph;
+        row += expected;
         row += COLOR_RESET;
         if (spaced) row += ' ';
     }
